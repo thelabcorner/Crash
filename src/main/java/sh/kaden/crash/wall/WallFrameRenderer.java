@@ -43,6 +43,13 @@ public final class WallFrameRenderer {
     private static final int VB_W = 512;
     private static final int VB_H = 384;
 
+    /** Fill of the interactive wall action button (BETTING "BET $10" / FLYING "CASH OUT"). */
+    public static final Color BUTTON_FILL = new Color(0x16A34A);
+    /** Light border of the interactive wall action button. */
+    public static final Color BUTTON_BORDER = new Color(0xE5E7EB);
+    /** Label colour of the interactive wall action button. */
+    public static final Color BUTTON_LABEL = Color.WHITE;
+
     private final Mode mode;
     private final int widthPx;
     private final int heightPx;
@@ -139,6 +146,22 @@ public final class WallFrameRenderer {
 
     static Rect chartRect(final double w, final double h) {
         return new Rect(w * 0.08, h * 0.52, w * 0.94, h * 0.86);
+    }
+
+    /**
+     * Pixel rect {@code [x0,y0,x1,y1)} of the shared wall action button, as
+     * fractions of the frame: x [0.664, 0.969], y [0.828, 0.917]. The same
+     * fractions back the drawn button in both render modes and the library
+     * {@code UiButton} hit rect in the Crash adapter, so pixels and clicks agree.
+     */
+    public static int[] actionButtonRect(final int w, final int h) {
+        int width = Math.max(1, w);
+        int height = Math.max(1, h);
+        int x0 = Math.max(0, Math.min(width - 1, (int) Math.round(width * 0.664)));
+        int x1 = Math.max(x0 + 1, Math.min(width, (int) Math.round(width * 0.969)));
+        int y0 = Math.max(0, Math.min(height - 1, (int) Math.round(height * 0.828)));
+        int y1 = Math.max(y0 + 1, Math.min(height, (int) Math.round(height * 0.917)));
+        return new int[]{x0, y0, x1, y1};
     }
 
     static double[] chartPoint(final long[] samples, final int index, final double w, final double h, final double yMaxMult) {
@@ -278,6 +301,7 @@ public final class WallFrameRenderer {
         // (track drawn under by low-alpha outline)
         g.setColor(new Color(0x2A3854));
         // hash line is in the bottom strip
+        drawActionButton(g, w, h, "BET $10");
     }
 
     private void drawFlying(final Graphics2D g, final WallSnapshot s, final long nowMs, final int w, final int h, final Rect chart) {
@@ -289,6 +313,23 @@ public final class WallFrameRenderer {
         // soft glow pass
         centredText(g, text, w / 2.0, h * 0.35, w * 0.165 * pulse, new Color(0x3B82F6, true), w * 0.9);
         centredText(g, text, w / 2.0, h * 0.34, w * 0.165 * pulse, colorForMultiplierCents(s.multiplierCents()), w * 0.9);
+        drawActionButton(g, w, h, "CASH OUT");
+    }
+
+    private void drawActionButton(final Graphics2D g, final int w, final int h, final String label) {
+        int[] r = actionButtonRect(w, h);
+        int bw = r[2] - r[0];
+        int bh = r[3] - r[1];
+        int arc = Math.min(18, Math.max(4, bh / 3));
+        g.setColor(BUTTON_FILL);
+        g.fillRoundRect(r[0], r[1], bw, bh, arc, arc);
+        java.awt.Stroke oldStroke = g.getStroke();
+        g.setStroke(new BasicStroke(Math.max(1.5f, w / 256f)));
+        g.setColor(BUTTON_BORDER);
+        g.drawRoundRect(r[0], r[1], bw, bh, arc, arc);
+        g.setStroke(oldStroke);
+        centredText(g, label, (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0 + bh * 0.14,
+                bh * 0.44, BUTTON_LABEL, bw * 0.9);
     }
 
     private void drawCrashed(final Graphics2D g, final WallSnapshot s, final long nowMs, final int w, final int h, final Rect chart) {
@@ -543,6 +584,11 @@ public final class WallFrameRenderer {
                 b.append(bigText(w / 2, h * 0.42, w * 0.18, "#FACC15", "PAUSED"));
             }
         }
+        if (s.act() == WallSnapshot.Act.BETTING) {
+            b.append(actionButtonSvg("BET $10"));
+        } else if (s.act() == WallSnapshot.Act.FLYING) {
+            b.append(actionButtonSvg("CASH OUT"));
+        }
         String left = s.bettorCount() + " bettors · pool $" + String.format(Locale.ROOT, "%.0f", s.poolCents() / 100.0);
         b.append("<text x=\"").append(fmt(w * 0.05)).append("\" y=\"").append(fmt(h * 0.945))
                 .append("\" font-family=\"SansSerif\" font-size=\"").append(fmt(h * 0.038))
@@ -588,6 +634,20 @@ public final class WallFrameRenderer {
                     .append("</g>");
         }
         return out.toString();
+    }
+
+    private static String actionButtonSvg(final String label) {
+        int[] r = actionButtonRect(VB_W, VB_H);
+        int bw = r[2] - r[0];
+        int bh = r[3] - r[1];
+        int arc = Math.min(18, Math.max(4, bh / 3));
+        double cx = (r[0] + r[2]) / 2.0;
+        double cy = (r[1] + r[3]) / 2.0;
+        return "<rect x=\"" + fmt(r[0]) + "\" y=\"" + fmt(r[1])
+                + "\" width=\"" + fmt(bw) + "\" height=\"" + fmt(bh)
+                + "\" rx=\"" + fmt(arc) + "\" fill=\"" + hex(BUTTON_FILL)
+                + "\" stroke=\"" + hex(BUTTON_BORDER) + "\" stroke-width=\"2\"/>"
+                + bigText(cx, cy + bh * 0.14, bh * 0.44, hex(BUTTON_LABEL), label);
     }
 
     private static String bigText(final double x, final double y, final double size, final String fill, final String text) {

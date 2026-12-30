@@ -30,6 +30,7 @@ public class Config {
     private String defaultClientSeed = "crash";
 
     private boolean wallEnabled = true;
+    private boolean wallInteractive = false;
     private int wallWidth = 4;
     private int wallHeight = 3;
     private int wallFps = 12;
@@ -82,6 +83,7 @@ public class Config {
         this.defaultClientSeed = FairCrash.isValidClientSeed(seed) ? seed : "crash";
 
         this.wallEnabled = root.node("wall", "enabled").getBoolean(true);
+        this.wallInteractive = root.node("wall", "interactive").getBoolean(false);
         this.wallWidth = clampInt(root.node("wall", "width").getInt(4), 1, 16);
         this.wallHeight = clampInt(root.node("wall", "height").getInt(3), 1, 16);
         this.wallFps = clampInt(root.node("wall", "fps").getInt(12), 1, 20);
@@ -152,6 +154,11 @@ public class Config {
 
     public boolean isWallEnabled() {
         return wallEnabled;
+    }
+
+    /** Interactive wall buttons/crosshair (wall.interactive, default off). */
+    public boolean isWallInteractive() {
+        return wallInteractive;
     }
 
     public int getWallWidth() {

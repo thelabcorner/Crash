@@ -1,8 +1,8 @@
-[12:23:00] [ServerMain/INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Windows 11 10.0 (amd64)
-[12:23:07] [Server thread/INFO]: This server is running Paper version 26.4.1-94-main@49db02f (2026-12-29T08:55:31Z) (Implementing API version 26.4.1.build.94-beta)
-[12:23:07] [Server thread/INFO]: [SvgStream] Registered streamed ImageMapLoader with ImageFrame (crash:live_wall).
-[12:23:11] [Server thread/INFO]: [SvgStream] ImageFrameSvgStream enabled (SVG static/SMIL + animated frame streaming).
-[12:23:11] [Server thread/INFO]: [Crash] Adopted existing wall map #0 from legacy Crash wall.properties.
-[12:23:11] [Server thread/INFO]: [Crash] Crash enabled: provably-fair rounds, 2.0% house edge, wall inactive (configured (ImageFrame #0), waiting for ImageFrame to load it).
-[12:23:11] [Server thread/INFO]: Done (11.673s)! For help, type "help"
-[12:23:11] [Craft Scheduler Thread - 1 - ImageFrame/INFO]: [ImageFrame] Data loading completed! Loaded 1 ImageMaps!
+[13:26:38] [ServerMain/INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Windows 11 10.0 (amd64)
+[13:26:43] [Server thread/INFO]: This server is running Paper version 26.4.1-94-main@49db02f (2026-12-29T08:55:31Z) (Implementing API version 26.4.1.build.94-beta)
+[13:26:44] [Server thread/INFO]: [SvgStream] Registered streamed ImageMapLoader with ImageFrame (crash:live_wall).
+[13:26:47] [Server thread/INFO]: [SvgStream] ImageFrameSvgStream enabled (SVG static/SMIL + animated frame streaming).
+[13:26:47] [Server thread/INFO]: [Crash] Adopted existing wall map #0 from legacy Crash wall.properties.
+[13:26:47] [Server thread/INFO]: [Crash] Crash enabled: provably-fair rounds, 2.0% house edge, wall inactive (configured (ImageFrame #0), waiting for ImageFrame to load it).
+[13:26:48] [Server thread/INFO]: Done (10.265s)! For help, type "help"
+[13:26:48] [Craft Scheduler Thread - 1 - ImageFrame/INFO]: [ImageFrame] Data loading completed! Loaded 1 ImageMaps!

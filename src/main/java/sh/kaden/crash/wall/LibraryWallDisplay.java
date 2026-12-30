@@ -4,6 +4,9 @@ import com.thelabcorner.svgstream.api.StreamConfig;
 import com.thelabcorner.svgstream.api.StreamHandle;
 import com.thelabcorner.svgstream.api.StreamStats;
 import com.thelabcorner.svgstream.api.SvgStreamApi;
+import com.thelabcorner.svgstream.api.UiButton;
+import com.thelabcorner.svgstream.api.UiEventType;
+import com.thelabcorner.svgstream.api.UiPointerEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -64,7 +67,14 @@ public final class LibraryWallDisplay implements WallDisplay {
         SvgStreamApi api = rsp.getProvider();
         handle = api.open(new StreamConfig("crash:wall",
                 config.getWallWidth(), config.getWallHeight(),
-                config.getWallFps(), 300, true, true));
+                config.getWallFps(), 300, true, true,
+                config.isWallInteractive(), false, 6.0, 500L, false));
+        int[] buttonRect = WallFrameRenderer.actionButtonRect(
+                config.getWallWidth() * 128, config.getWallHeight() * 128);
+        handle.setUiButtons(List.of(
+                new UiButton("bet10", buttonRect[0], buttonRect[1], buttonRect[2], buttonRect[3]),
+                new UiButton("cashout", buttonRect[0], buttonRect[1], buttonRect[2], buttonRect[3])));
+        handle.setUiClickHandler(this::onUiClick);
         adoptLegacyWall();
         handle.setSource(nowMs -> {
             WallSnapshot s = latest.get();
@@ -138,6 +148,38 @@ public final class LibraryWallDisplay implements WallDisplay {
     @Override
     public void publish(final WallSnapshot snapshot) {
         latest.set(snapshot);
+        WallSnapshot.Act act = snapshot == null ? null : snapshot.act();
+        handle.setButtonEnabled("bet10", act == WallSnapshot.Act.BETTING);
+        handle.setButtonEnabled("cashout", act == WallSnapshot.Act.FLYING);
+    }
+
+    /**
+     * Wall-button clicks arrive on the firing thread; hop to the global
+     * region and reuse the exact command paths (never BetManager directly).
+     * The library only ever sees act state (button enablement), never
+     * outcomes, so result non-exposure is preserved.
+     */
+    private void onUiClick(final UiPointerEvent event) {
+        if (event == null || event.type() != UiEventType.CLICK) {
+            return;
+        }
+        Player player = event.player();
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        String command = switch (event.elementId() == null ? "" : event.elementId()) {
+            case "bet10" -> "crash 10";
+            case "cashout" -> "crash cashout";
+            default -> null;
+        };
+        if (command == null) {
+            return;
+        }
+        Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
+            if (player.isOnline()) {
+                Bukkit.dispatchCommand(player, command);
+            }
+        });
     }
 
     @Override
@@ -194,6 +236,17 @@ public final class LibraryWallDisplay implements WallDisplay {
     @Override
     public boolean clear() {
         return handle.deleteWall();
+    }
+
+    @Override
+    public boolean setCrosshair(final Player player, final Boolean enabled) {
+        handle.setCrosshairEnabled(player, enabled);
+        return handle.isCrosshairEnabled(player);
+    }
+
+    @Override
+    public boolean isCrosshair(final Player player) {
+        return handle.isCrosshairEnabled(player);
     }
 
     public StreamHandle getHandle() {

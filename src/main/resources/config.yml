@@ -39,6 +39,9 @@ fairness:
 wall:
   # The ImageFrame wall is optional. With ImageFrame absent, GUIs still work.
   enabled: true
+  # Interactive wall action button + aim crosshair (library opt-in, per-player
+  # via /crash wall crosshair). Off by default: the drawn button stays inert.
+  interactive: false
   # Wall size in map tiles (each tile is 128x128 px). Default 4x3 = 512x384.
   width: 4
   height: 3

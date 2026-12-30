@@ -31,4 +31,18 @@ public interface WallDisplay {
     boolean setup(Player player);
 
     boolean clear();
+
+    /**
+     * Per-player wall crosshair override: {@code true}/{@code false} forces
+     * the crosshair on/off for that player, {@code null} clears the override
+     * back to the stream default. Returns the effective state after applying.
+     */
+    default boolean setCrosshair(Player player, Boolean enabled) {
+        return false;
+    }
+
+    /** Effective per-player crosshair state (stream default when no override). */
+    default boolean isCrosshair(Player player) {
+        return false;
+    }
 }

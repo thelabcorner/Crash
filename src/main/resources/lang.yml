@@ -53,6 +53,9 @@ wall-setup-done: "<green>Wall created. Place the delivered filled maps into item
 wall-setup-console: "<green>Wall creation started in the background. Run /crash wall status to check, and /crash wall setup in-game to receive the maps.</green>"
 wall-setup-need-imageframe: "<red>ImageFrame is not installed; the wall cannot be set up.</red>"
 wall-clear-done: "<yellow>Wall configuration cleared.</yellow>"
+wall-crosshair-on: "<green>Wall crosshair on. Aim at the wall button and click to use it.</green>"
+wall-crosshair-off: "<gray>Wall crosshair off.</gray>"
+wall-crosshair-need-player: "<red>Only players can toggle the wall crosshair.</red>"
 
 usage: "<gray>Usage: /crash [bet|cashout|history [n]|verify [round]|clientseed [seed|clear]|fair|admin <start|stop|pause|resume>|wall <setup|clear|status>]</gray>"
 players-only: "<red>Only players can use this command.</red>"

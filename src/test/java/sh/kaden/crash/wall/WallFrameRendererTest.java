@@ -8,6 +8,7 @@ import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -162,5 +163,28 @@ class WallFrameRendererTest {
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("DOCTYPE"), expected.getMessage());
         }
+    }
+
+    @Test
+    void actionButtonRectMatchesFrozenFractions() {
+        assertArrayEquals(new int[]{340, 318, 496, 352}, WallFrameRenderer.actionButtonRect(512, 384));
+        assertArrayEquals(new int[]{680, 636, 992, 704}, WallFrameRenderer.actionButtonRect(1024, 768));
+        int[] tiny = WallFrameRenderer.actionButtonRect(16, 16);
+        assertTrue(tiny[2] > tiny[0] && tiny[3] > tiny[1], "tiny frame must still yield a non-empty button rect");
+        assertTrue(tiny[0] >= 0 && tiny[1] >= 0 && tiny[2] <= 16 && tiny[3] <= 16);
+    }
+
+    @Test
+    void bettingFramePaintsActionButtonFill() {
+        WallFrameRenderer renderer = new WallFrameRenderer(
+                WallFrameRenderer.loadDefaultTemplate(), 512, 384, WallFrameRenderer.Mode.SVG_BACKGROUND);
+        BufferedImage img = renderer.render(snapshot(WallSnapshot.Act.BETTING), 1_700_000_000_000L);
+        int[] r = WallFrameRenderer.actionButtonRect(512, 384);
+        assertEquals(WallFrameRenderer.BUTTON_FILL.getRGB(), img.getRGB(r[0] + 6, r[1] + 6),
+                "BETTING frame must paint the action button fill inside its rect");
+        String betSvg = renderer.buildFullSvg(snapshot(WallSnapshot.Act.BETTING), 1_700_000_000_000L);
+        assertTrue(betSvg.contains("BET $10"), "SVG_FULL BETTING fragment must contain the action button label");
+        String flySvg = renderer.buildFullSvg(snapshot(WallSnapshot.Act.FLYING), 1_700_000_000_000L);
+        assertTrue(flySvg.contains("CASH OUT"), "SVG_FULL FLYING fragment must contain the action button label");
     }
 }

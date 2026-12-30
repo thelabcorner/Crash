@@ -239,6 +239,18 @@ repeatedly interact with wall frames by hand — if a frame is ever replaced
 outside the managed placement, vanilla rotation will scramble tiles;
 re-run setup/`placeAt` to repair instead.
 
+**Interactive buttons (opt-in, `wall.interactive: false` by default):**
+with `wall.interactive: true`, the wall shows an action button (BET $10
+while betting, CASH OUT while climbing; bottom-right rect). Players opt in
+with `/crash wall crosshair on`, aim at the wall (within 6 blocks, ≤60°
+incidence), and right-click the button: the library composites a
+per-player crosshair/hover stamp onto their tile packets and dispatches
+the normal `crash 10` / `crash cashout` commands — act-gating (bet only
+while betting, cashout only while flying) and all economy/fairness guards
+are the existing command paths. Sneaking passes through; other players'
+views are unaffected. See the add-on README's Interactive UI section for
+API/costs.
+
 ### Setup
 
 1. Install ImageFrame, Vault (+ economy), and Crash.
@@ -366,11 +378,12 @@ presence checks (found by runtime smoke testing). No ImageFrame or Batik
 types are referenced from Crash sources; the Vault/economy reflection
 bridge is unchanged.
 
-Tests (31 total: 18 Crash + 13 add-on library): fairness vectors vs an
+Tests (59 total: 20 Crash + 39 add-on library): fairness vectors vs an
 independent Python implementation, 1M-round distribution/RTP assertions,
 ledger persistence/restart semantics, headless wall rendering per act in
-both modes, add-on SMIL-at-multiple-timestamps/palette/store/pacing/
-lifecycle coverage, and the performance budgets above. Sample wall frames
+both modes (incl. action-button geometry/pixels), add-on SMIL-at-multiple-
+timestamps/palette/store/pacing/lifecycle coverage, wall-plane ray math,
+pointer state machine/debounce/opt-in, and the performance budgets above. Sample wall frames
 render to `build/wall-samples/` during tests.
 
 ## Runtime verification performed
@@ -399,6 +412,13 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   both plugins enable on a fresh 26.4.1 boot — the add-on loader registers,
   Crash adopts the existing wall (`#0`, `Loaded 1 ImageMaps`) and starts
   rounds (see `docs/smoke-evidence/smoke-26.4.1-log.txt`).
+- **Interactive wall UI (26.3):** with `wall.interactive: true`, a
+  protocol bot enabled its crosshair (`/crash wall crosshair on`), aimed
+  at the action button and right-clicked through several rounds: bets
+  placed ($10.00), duplicate-bet guard fired, cash-outs paid
+  ($10.60/$13.80) — all via the normal command paths; hover stamps
+  (yellow outline + white crosshair) visible in the aiming player's
+  reconstructed frames with no wall corruption for other viewers.
 - **Wall frames, every act (client-connected capture):** wall frames for
   every act (both renderer modes) were rendered headlessly and visually
   inspected (`build/wall-samples/`). Additionally, a real protocol client

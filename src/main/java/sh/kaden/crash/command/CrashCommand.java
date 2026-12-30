@@ -279,6 +279,7 @@ public class CrashCommand implements BasicCommand {
                 crashManager.getWallDisplay().clear();
                 sender.sendMessage(lang.c("wall-clear-done"));
             }
+            case "crosshair" -> handleWallCrosshair(sender, args);
             default -> {
                 if (crashManager.getWallDisplay().isActive()) {
                     sender.sendMessage(lang.c("wall-status-on", Map.of(
@@ -290,6 +291,33 @@ public class CrashCommand implements BasicCommand {
                 }
             }
         }
+    }
+
+    private void handleWallCrosshair(final CommandSender sender, final String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(lang.c("wall-crosshair-need-player"));
+            return;
+        }
+        if (!sender.hasPermission("crash.play")) {
+            sender.sendMessage(lang.c("admin-no-permission"));
+            return;
+        }
+        String value = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "toggle";
+        Boolean target;
+        switch (value) {
+            case "on" -> target = Boolean.TRUE;
+            case "off" -> target = Boolean.FALSE;
+            case "toggle" -> target = null;
+            default -> {
+                sender.sendMessage(lang.c("usage"));
+                return;
+            }
+        }
+        boolean effective = target != null
+                ? crashManager.getWallDisplay().setCrosshair(player, target)
+                : crashManager.getWallDisplay().setCrosshair(player,
+                        !crashManager.getWallDisplay().isCrosshair(player));
+        sender.sendMessage(lang.c(effective ? "wall-crosshair-on" : "wall-crosshair-off"));
     }
 
     @Override
@@ -313,7 +341,7 @@ public class CrashCommand implements BasicCommand {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             List<String> options = switch (sub) {
                 case "admin" -> List.of("start", "stop", "pause", "resume");
-                case "wall" -> List.of("status", "setup", "clear");
+                case "wall" -> List.of("status", "setup", "clear", "crosshair");
                 case "clientseed" -> List.of("clear");
                 case "verify" -> crashManager.getFairService().recentRecords(10).stream()
                         .map(r -> Long.toString(r.nonce())).toList();
@@ -321,6 +349,13 @@ public class CrashCommand implements BasicCommand {
             };
             for (String o : options) {
                 if (o.startsWith(prefix)) out.add(o);
+            }
+        } else if (args.length == 3) {
+            if (args[0].equalsIgnoreCase("wall") && args[1].equalsIgnoreCase("crosshair")) {
+                String prefix = args[2].toLowerCase(Locale.ROOT);
+                for (String o : List.of("on", "off", "toggle")) {
+                    if (o.startsWith(prefix)) out.add(o);
+                }
             }
         }
         return out;
