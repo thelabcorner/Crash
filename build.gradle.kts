@@ -32,6 +32,14 @@ dependencies {
     implementation("org.apache.xmlgraphics:batik-codec:1.19")
     implementation("org.spongepowered:configurate-yaml:4.2.0")
 
+    // ImageFrame palette conversion is benchmarked in tests (compileOnly is
+    // not inherited by the test classpath).
+    testImplementation("com.loohp:ImageFrame:2026.1.7.0") {
+        isTransitive = false
+    }
+    // MapPalette (used by ImageFrame's palette conversion) lives in paper-api,
+    // which compileOnly does not put on the test runtime classpath.
+    testImplementation("io.papermc.paper:paper-api:26.3.build.278-stable")
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

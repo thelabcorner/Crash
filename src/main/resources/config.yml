@@ -42,9 +42,14 @@ wall:
   # Wall size in map tiles (each tile is 128x128 px). Default 4x3 = 512x384.
   width: 4
   height: 3
-  # Frame rate cap for streamed wall frames. Frames are dropped, never queued,
-  # when a render takes longer than the frame interval.
-  fps: 4
+  # Frame GENERATION rate (frames/sec produced by the async render thread).
+  # Playback swapping runs at server-tick rate via ImageFrame's animated
+  # fake-map pipeline; generated frames are the content source. Measured
+  # append cost at 512x384 is ~5ms/frame, so 12fps uses ~6% of one core.
+  fps: 12
+  # Generation cap during the betting act (mostly static scene; the manager
+  # repeats/clamps the last frame between generated frames).
+  betting-fps: 4
   # SVG_FULL: the whole frame (incl. dynamic curve/pills) is generated as SVG
   # and rasterized with Batik every frame.
   # SVG_BACKGROUND: the static SVG backdrop is rasterized once per size and the

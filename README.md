@@ -209,10 +209,17 @@ Key settings: `auto-start`, `countdown-time` (10s), `post-game-time` (5s),
 
 The wall is an **optional** display: with ImageFrame absent, GUIs and gameplay
 are unaffected. When present, Crash registers a custom ImageFrame loader
-(`crash:live_wall`) and drives one live map as a streamed frame sequence —
-the same conceptual pipeline as GIF animation (frames of
-`BufferedImage` → map-palette tiles → rate-limited packets), except frames
-are generated live from game state instead of decoded from a file.
+(`crash:live_wall`) whose map opts into ImageFrame's **native animated-map
+service** (`AnimatedFakeMapManager`): a single async producer generates
+frames ahead into a bounded per-act segment store (deduped per tile —
+unchanged tiles reuse the previous frame's fake map id), each distinct fake
+map is delivered **once per player** through ImageFrame's rate-limited
+queue (`sendAnimationFakeMaps` with per-player sent tracking), and playback
+swaps fake ids in item frames at server-tick rate with tiny fake-item
+packets instead of resending 16 KB tiles. Frames are generated live from
+game state instead of decoded from a GIF file; generation runs at
+`wall.fps` (default 12; betting act capped by `wall.betting-fps`, default 4)
+while playback repeats/clamps the latest frame if the producer falls behind.
 
 ### Setup
 
@@ -260,14 +267,17 @@ elements live in `WallFrameRenderer`.
 
 | Mode (`wall.renderer-mode`) | How frames are made | Measured @512×384* |
 |---|---|---|
-| `SVG_BACKGROUND` (**default**) | Backdrop rasterized once with Batik; dynamic layer drawn with Java2D into a reused buffer | **2.2 ms/frame** |
-| `SVG_FULL` | Dynamic SVG fragment substituted into the template; whole frame rasterized with Batik per frame | 137 ms/frame |
+| `SVG_BACKGROUND` (**default**) | Backdrop rasterized once with Batik; dynamic layer drawn with Java2D into a reused buffer | **~2.5 ms/frame** render; **~6 ms/frame** full append pipeline |
+| `SVG_FULL` | Dynamic SVG fragment substituted into the template; whole frame rasterized with Batik per frame | ~130–215 ms/frame (machine-dependent) |
 
 \* Development-machine measurements, enforced as budgets in
-`WallFrameRendererTest` (BACKGROUND < 120 ms, FULL < 250 ms at 4 fps).
-Templates containing `DOCTYPE`/`ENTITY` declarations or external `href`s are
-rejected (XXE hardening). Frame rate is capped by `wall.fps` (default 4);
-frames are dropped, never queued, when a render overruns its slot.
+`WallFrameRendererTest` (render BACKGROUND < 120 ms, FULL < 250 ms; append
+pipeline < 40 ms/frame at 512×384 and 768×576). Palette conversion uses the
+bundled exact-RGB-cached `PaletteMapper` (bit-identical to Bukkit's redmean
+nearest-color, 100% index agreement in tests) with per-tile source-pixel
+dedup *before* conversion — unchanged tiles are never converted. Templates
+containing `DOCTYPE`/`ENTITY` declarations or external `href`s are rejected
+(XXE hardening).
 
 ---
 
@@ -284,20 +294,27 @@ Design rules, worked examples:
   multiplier cents, revealed crash, nonce, O(1) bets-version counter)
   changes; other-bets lore is additionally throttled to 1 rebuild/second.
   No InventoryFramework, no per-tick inventory recreation.
-- **Wall rendering is a single async thread** with latest-frame-wins
-  snapshot handoff (`AtomicReference`), fixed-delay scheduling at the
-  configured fps (frame-drop instead of backlog), a cached rasterized SVG
-  background, a reused frame buffer, and **per-tile dirty checking**: tiles
-  whose map-palette bytes are unchanged send no packets. Packets go only to
-  tracked viewers through ImageFrame's rate-limited queue.
+- **Wall playback is ImageFrame's animated fake-map service**: swaps at
+  server-tick rate cost ~100-byte packets; full 16 KB tile data is sent once
+  per fake map per player (per-player sent tracking, cleaned up on
+  disconnect), and unchanged tiles reuse fake ids across frames. The
+  **producer** is a single async thread with latest-frame-wins snapshot
+  handoff, act-adaptive generation pacing (`wall.fps`, default 12;
+  `wall.betting-fps`, default 4), a cached rasterized SVG background, a
+  reused frame buffer, tile-first source-pixel dedup (unchanged tiles skip
+  palette conversion entirely), and no palette conversion on the main
+  thread (a cache-saturation deadlock there was found and fixed in smoke
+  testing; the palette cache is insertion-capped and bounded-probe).
 - **Fairness crypto runs once per round** (lock). Measured:
   ~0.6 µs per derivation warm (200k derivations in ~120 ms).
 - **IO only on transitions.** Ledger appends flush once per settled round;
   the state file is atomically rewritten only at begin/lock/reveal.
 - **No per-tick scans.** Player names come from a join/quit-populated cache;
   wall viewers come from ImageFrame's NMS entity tracking.
-- Measured wall frame cost (512×384, dev machine): 2.2 ms
-  (`SVG_BACKGROUND`) / 137 ms (`SVG_FULL`) per frame — see the table above.
+- Measured wall costs (512×384, dev machine): render ~2.5 ms
+  (`SVG_BACKGROUND`), full append pipeline (render + bulk read + tile
+  compare + palette + segment append) ~6 ms/frame at 12 fps generation
+  (~7% of one core; ~10 ms at 768×576) — see the table above.
 
 ## Architecture
 
@@ -313,8 +330,9 @@ sh.kaden.crash
 ├── menu/                  MenuManager (diffed inventories) · CrashMenuHolder
 ├── utils/                 ItemBuilder (Adventure) · NameCache
 └── wall/                  WallBootstrap (reflection bridge) · WallDisplay/WallSnapshot
-                           WallFrameRenderer (SVG/Java2D, pure) ·
-                           ImageFrameWallDisplay · LiveWallImageMap(+Loader) *
+                           WallFrameRenderer (SVG/Java2D, pure) · SegmentFrameStore
+                           (dedup/ring) · PaletteMapper (exact-RGB cache) ·
+                           ImageFrameWallDisplay (producer) · LiveWallImageMap(+Loader) *
 ```
 
 \* `LiveWall*` and `ImageFrameWallDisplay` reference ImageFrame types and are
@@ -324,7 +342,7 @@ them through a reflection-only bridge (`WallBootstrap`) — direct references
 fail class *verification* on servers without ImageFrame, even behind
 presence checks (found by runtime smoke testing).
 
-Tests (`src/test`, 17 tests): fairness vectors vs an independent Python implementation,
+Tests (`src/test`, 22 tests): fairness vectors vs an independent Python implementation,
 1M-round distribution/RTP assertions, ledger persistence/restart semantics,
 headless wall rendering per act in both modes, and the performance budgets
 above. Sample wall frames render to `build/wall-samples/` during tests.
@@ -358,15 +376,17 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   connected to the live server, physically placed the 12 item frames with
   the delivered wall maps on the backdrop wall (census-verified: maps
   0–11 in correct positions), then stood before the wall as a framed
-  viewer (empty hand); streamed `map` packets were reconstructed into
-  PNGs per act (151/218 frames classified) — see
+  viewer (empty hand); ImageFrame animated-service fake-map swaps were
+  observed changing at playback rate (5,362 swaps, 5,374 distinct fake
+  maps delivered across tiles in 170 s) and the displayed tiles were
+  reconstructed into PNGs per act (199/267 frames classified) — see
   `docs/smoke-evidence/ACT-BETTING.png`, `ACT-FLYING.png`,
   `ACT-CRASHED.png` (+ `classification.json` with hashes and ledger
   cross-references, regenerated by `tools/classify_evidence.py` using
   the current shipped `wall.svg` template). Earlier capture found and
   confirmed the fix for a defect where Act III displayed the *next*
   round's nonce in its `/crash verify` hint; latest capture shows the
-  crashed round's own nonce (`verify #74` @ 2.03x, matching the ledger
+  crashed round's own nonce (`verify #90` @ 2.03x, matching the ledger
   and its history pill). A GUI-client screenshot was not taken: although
   a Minecraft Launcher is installed on the smoke machine, the 26.4.1
   client jar/libraries/assets are not provisioned there (checked

@@ -1,9 +1,8 @@
-69 commit_ok= True crash_ok= True 1.39x
-70 commit_ok= True crash_ok= True 1.00x
-71 commit_ok= True crash_ok= True 1.89x
-72 commit_ok= True crash_ok= True 1.01x
-73 commit_ok= True crash_ok= True 2.62x
-74 commit_ok= True crash_ok= True 2.03x
-75 commit_ok= True crash_ok= True 1.94x
-76 commit_ok= True crash_ok= True 1.07x
-rounds=8 ALL_OK
+85 commit_ok= True crash_ok= True 1.78x
+86 commit_ok= True crash_ok= True 21.12x
+87 commit_ok= True crash_ok= True 3.81x
+88 commit_ok= True crash_ok= True 3.24x
+89 commit_ok= True crash_ok= True 1.11x
+90 commit_ok= True crash_ok= True 2.95x
+91 commit_ok= True crash_ok= True 12.08x
+rounds=7 ALL_OK

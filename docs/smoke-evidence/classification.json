@@ -1,44 +1,44 @@
 {
-  "method": "mineflayer protocol bot (MC 26.1 via ViaVersion/ViaBackwards) connected to Paper 26.3; physically placed the 12 item frames with the delivered wall maps (census-verified maps 0-11 in order), then stood before the wall as a framed viewer (empty hand) receiving streamed full-tile map packets; reconstructed 512x384 frames with the vanilla palette extracted from MapPalette.getColor; acts classified by ledger round-end windows (post 5s + betting 10s model); framed-viewer capture frames-c with the current shipped wall.svg template.",
-  "framesClassified": 151,
-  "totalFrames": 218,
+  "method": "mineflayer protocol bot (MC 26.1 via ViaVersion/ViaBackwards) connected to Paper 26.3; physically placed the 12 item frames with the delivered wall maps (census-verified maps 0-11 in order), then stood before the wall as a framed viewer (empty hand) receiving ImageFrame animated-service fake-map swaps (5,362 swaps observed; each fake map delivered once per player, unchanged tiles reuse fake ids); reconstructed 512x384 frames from the displayed fake maps with the vanilla palette extracted from MapPalette.getColor; acts classified by ledger round-end windows (post 5s + betting 10s model); animated framed-viewer capture frames-d with the current shipped template.",
+  "framesClassified": 199,
+  "totalFrames": 267,
   "summary": {
     "BETTING": {
       "persistedFile": "ACT-BETTING.png",
-      "sha256": "73077a51eb5d2874dba4168eb9764959504b8f774ad93da8640f4efc13f77a97",
-      "sourceFrame": "frame-1798615382467.png",
-      "capturedAtEpochMs": 1798615382467,
+      "sha256": "c2b91824329297db94538e22cff1c0829545d07a5dec4079489dca13a880d740",
+      "sourceFrame": "frame-1798616994556.png",
+      "capturedAtEpochMs": 1798616994556,
       "act": "BETTING",
-      "roundNonce": 72,
-      "candidates": 86,
-      "ledgerCrashCents": 101,
-      "ledgerCrashMultiplier": 1.01,
-      "ledgerCommitmentPrefix": "2f07e22cfc133573"
+      "roundNonce": 87,
+      "candidates": 68,
+      "ledgerCrashCents": 381,
+      "ledgerCrashMultiplier": 3.81,
+      "ledgerCommitmentPrefix": "1274872b0d3eeb0c"
     },
     "FLYING": {
       "persistedFile": "ACT-FLYING.png",
-      "sha256": "7d18ac87da39e1450adfc441e5ddba3dc84351cc5c4630fc0eb86183c4415b43",
-      "sourceFrame": "frame-1798615407627.png",
-      "capturedAtEpochMs": 1798615407627,
+      "sha256": "7e497b410d0433e593943b5da4e783a6b885b53079eead303f20da7359fafa91",
+      "sourceFrame": "frame-1798616979556.png",
+      "capturedAtEpochMs": 1798616979556,
       "act": "FLYING",
-      "roundNonce": 73,
-      "candidates": 25,
-      "ledgerCrashCents": 262,
-      "ledgerCrashMultiplier": 2.62,
-      "ledgerCommitmentPrefix": "2f7ed9ca0944b65b"
+      "roundNonce": 86,
+      "candidates": 93,
+      "ledgerCrashCents": 2112,
+      "ledgerCrashMultiplier": 21.12,
+      "ledgerCommitmentPrefix": "48f5a017e34c50c6"
     },
     "CRASHED": {
       "persistedFile": "ACT-CRASHED.png",
-      "sha256": "9c9262f3b7ebaff89d115591ba4499e7bc7c602ab4c405ee520d6c4bafe96a4c",
-      "sourceFrame": "frame-1798615431265.png",
-      "capturedAtEpochMs": 1798615431265,
+      "sha256": "5220ae38ba8f07ff7a00e2aedc31bdbc41b495bce8238f7894071df9fa7404b0",
+      "sourceFrame": "frame-1798617075119.png",
+      "capturedAtEpochMs": 1798617075119,
       "act": "CRASHED",
-      "roundNonce": 74,
-      "candidates": 40,
-      "ledgerCrashCents": 203,
-      "ledgerCrashMultiplier": 2.03,
-      "ledgerCommitmentPrefix": "005edd3e30413a3d",
-      "redCentre": 0.1373070987654321
+      "roundNonce": 90,
+      "candidates": 38,
+      "ledgerCrashCents": 295,
+      "ledgerCrashMultiplier": 2.95,
+      "ledgerCommitmentPrefix": "3325a725453c73dc",
+      "redCentre": 0.14035493827160495
     }
   }
 }

@@ -43,7 +43,9 @@ public final class ImageFrameWallDisplay implements WallDisplay {
     private final ScheduledExecutorService executor;
     private final AtomicReference<WallSnapshot> latest = new AtomicReference<>();
     private final AtomicLong renderedFrames = new AtomicLong();
-    private final AtomicLong droppedTilesTotal = new AtomicLong();
+    private final AtomicLong unchangedFramesTotal = new AtomicLong();
+    private volatile WallSnapshot.Act segmentAct;
+    private volatile long lastGenMs;
 
     private volatile LiveWallImageMap liveMap;
     private volatile String lastError;
@@ -68,7 +70,9 @@ public final class ImageFrameWallDisplay implements WallDisplay {
                 config.getWallRendererMode() == Config.WallRendererMode.SVG_FULL
                         ? WallFrameRenderer.Mode.SVG_FULL : WallFrameRenderer.Mode.SVG_BACKGROUND);
         loadStoredWall();
-        long periodMs = Math.max(50, 1000 / Math.max(1, config.getWallFps()));
+        // Producer wakeups at tick rate (50ms); act-adaptive generation pacing
+        // happens inside renderTick. Playback swapping is ImageFrame's job.
+        long periodMs = 50;
         this.executor = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "CrashWallRender");
             t.setDaemon(true);
@@ -392,14 +396,32 @@ public final class ImageFrameWallDisplay implements WallDisplay {
         if (snapshot == null) {
             return;
         }
+        // Segment transitions: begin a fresh animated segment per act. The
+        // manager resyncs viewers via ImageMapUpdatedEvent; frames appended
+        // after this point play back at tick rate by fake-id swapping.
+        WallSnapshot.Act act = snapshot.act();
+        int generationFps = act == WallSnapshot.Act.BETTING
+                ? Math.min(config.getWallFps(), config.getWallBettingFps())
+                : config.getWallFps();
+        if (act != segmentAct) {
+            segmentAct = act;
+            map.beginSegment(generationFps);
+            map.fireUpdatedEvent();
+            lastGenMs = 0;
+        }
+        long nowGen = System.currentTimeMillis();
+        if (nowGen - lastGenMs < 1000L / Math.max(1, generationFps)) {
+            return; // producer pacing: playback repeats/clamps the last frame
+        }
+        lastGenMs = nowGen;
         long t0 = System.nanoTime();
-        BufferedImage frame = renderer.render(snapshot, System.currentTimeMillis());
-        int changed = map.pushFrame(frame, null);
+        BufferedImage frame = renderer.render(snapshot, nowGen);
+        int changed = map.appendFrame(frame);
         long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
         lastRenderMs = elapsedMs;
         renderedFrames.incrementAndGet();
         if (changed == 0) {
-            droppedTilesTotal.incrementAndGet();
+            unchangedFramesTotal.incrementAndGet();
         }
     }
 

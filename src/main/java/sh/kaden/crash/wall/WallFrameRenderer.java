@@ -103,7 +103,9 @@ public final class WallFrameRenderer {
             g.setColor(new Color(0xFF070B1E, true));
             g.fillRect(0, 0, widthPx, heightPx);
             double[] shake = shakeOffsets(snapshot, nowMs);
-            g.drawImage(background, (int) Math.round(shake[0]), (int) Math.round(shake[1]), null);
+            // Background stays put (pixel-stable tiles dedup in the producer);
+            // only the dynamic layer shakes.
+            g.drawImage(background, 0, 0, null);
             g.translate(shake[0], shake[1]);
             drawDynamic(g, snapshot, nowMs, widthPx, heightPx);
         } finally {
@@ -337,7 +339,8 @@ public final class WallFrameRenderer {
         // Red flash (first ~30% of Act III).
         if (p < 0.35) {
             double alpha = 0.38 * (1.0 - p / 0.35);
-            fillRectAlpha(g, 0, 0, w, h, new Color(0xDC2626), alpha);
+            // Oversized: drawn in shake-translated coordinates.
+            fillRectAlpha(g, -24, -24, w + 48, h + 48, new Color(0xDC2626), alpha);
         }
         // Impact burst at the tip.
         if (p < 0.8) {

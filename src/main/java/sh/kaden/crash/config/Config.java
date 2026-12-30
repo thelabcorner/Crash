@@ -32,7 +32,8 @@ public class Config {
     private boolean wallEnabled = true;
     private int wallWidth = 4;
     private int wallHeight = 3;
-    private int wallFps = 4;
+    private int wallFps = 12;
+    private int wallBettingFps = 4;
     private WallRendererMode wallRendererMode = WallRendererMode.SVG_BACKGROUND;
     private String wallTemplate = "wall.svg";
 
@@ -83,7 +84,8 @@ public class Config {
         this.wallEnabled = root.node("wall", "enabled").getBoolean(true);
         this.wallWidth = clampInt(root.node("wall", "width").getInt(4), 1, 16);
         this.wallHeight = clampInt(root.node("wall", "height").getInt(3), 1, 16);
-        this.wallFps = clampInt(root.node("wall", "fps").getInt(4), 1, 20);
+        this.wallFps = clampInt(root.node("wall", "fps").getInt(12), 1, 20);
+        this.wallBettingFps = clampInt(root.node("wall", "betting-fps").getInt(4), 1, 20);
         String mode = root.node("wall", "renderer-mode").getString("SVG_BACKGROUND");
         try {
             this.wallRendererMode = WallRendererMode.valueOf(mode.trim().toUpperCase(java.util.Locale.ROOT));
@@ -162,6 +164,11 @@ public class Config {
 
     public int getWallFps() {
         return wallFps;
+    }
+
+    /** Generation fps cap during the (mostly static) betting act. */
+    public int getWallBettingFps() {
+        return wallBettingFps;
     }
 
     public WallRendererMode getWallRendererMode() {
