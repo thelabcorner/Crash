@@ -2,7 +2,7 @@
 
 Status: frozen contract for implementation. Sources: 5 explore reports
 (internals, ImageFrame upstream 2026.1.7.0, geometry, crosshair rendering,
-input/UX). Target: `imageframe-svg-stream/` library + thin Crash adapter.
+input/UX). Target: `frame-gui/` library + thin Crash adapter.
 
 ## Chosen architecture
 

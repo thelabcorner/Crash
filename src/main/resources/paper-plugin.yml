@@ -12,7 +12,7 @@ folia-supported: false
 # accepted-but-optional dependency classes are NOT visible at runtime
 # (proven by the 26.3 smoke server). Both entries are soft dependencies
 # of Crash: without Vault, betting is disabled gracefully (economy
-# gateway null object); without the ImageFrameSvgStream library (which
+# gateway null object); without the FrameGUI library (which
 # itself hard-depends on ImageFrame), the wall is disabled. See
 # EconomyBootstrap / WallBootstrap reflection bridges for the
 # classloading rationale.
@@ -22,7 +22,7 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
-    ImageFrameSvgStream:
+    FrameGUI:
       load: BEFORE
       required: false
       join-classpath: true

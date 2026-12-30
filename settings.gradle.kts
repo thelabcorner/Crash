@@ -1,3 +1,3 @@
 rootProject.name = "Crash"
 
-include("imageframe-svg-stream")
+include("frame-gui")

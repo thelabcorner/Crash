@@ -25,16 +25,16 @@ dependencies {
     compileOnly("com.github.MilkBowl:VaultAPI:1.7") {
         exclude(group = "org.bukkit", module = "bukkit")
     }
-    // The wall streaming engine lives in the imageframe-svg-stream add-on
+    // The wall streaming engine lives in the frame-gui add-on
     // plugin (hard ImageFrame dependency there). Crash compileOnly-depends
     // on its API; at runtime it is joined via paper-plugin.yml dependency.
     // Never shade it (or ImageFrame) into this jar.
-    compileOnly(project(":imageframe-svg-stream")) {
+    compileOnly(project(":frame-gui")) {
         isTransitive = false
     }
     implementation("org.spongepowered:configurate-yaml:4.2.0")
 
-    testImplementation(project(":imageframe-svg-stream"))
+    testImplementation(project(":frame-gui"))
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

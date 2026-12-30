@@ -8,7 +8,7 @@ import sh.kaden.crash.game.crash.CrashManager;
 import java.lang.reflect.InvocationTargetException;
 
 /**
- * Crash-side bridge to the imageframe-svg-stream library plugin.
+ * Crash-side bridge to the frame-gui library plugin.
  *
  * <p>This class contains no library/ImageFrame type references: the
  * adapter ({@link LibraryWallDisplay}) is instantiated reflectively only
@@ -29,10 +29,10 @@ public final class WallBootstrap {
                 manager.setWallDisplay(new UnavailableWallDisplay("disabled in config.yml (wall.enabled=false)"));
                 return;
             }
-            Plugin library = plugin.getServer().getPluginManager().getPlugin("ImageFrameSvgStream");
+            Plugin library = plugin.getServer().getPluginManager().getPlugin("FrameGUI");
             if (library == null || !library.isEnabled()) {
                 manager.setWallDisplay(new UnavailableWallDisplay(
-                        "ImageFrameSvgStream library not installed or not enabled (wall requires ImageFrame via the library)"));
+                        "FrameGUI library not installed or not enabled (wall requires ImageFrame via the library)"));
                 return;
             }
             Class<?> adapter = Class.forName("sh.kaden.crash.wall.LibraryWallDisplay",

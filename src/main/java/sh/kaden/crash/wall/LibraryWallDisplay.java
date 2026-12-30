@@ -28,7 +28,7 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Thin Crash-side adapter over the imageframe-svg-stream library.
+ * Thin Crash-side adapter over the frame-gui library.
  *
  * <p>Crash keeps only presentation: it renders {@link WallSnapshot}s to
  * images (via {@link WallFrameRenderer}, whose SVG rasterization is

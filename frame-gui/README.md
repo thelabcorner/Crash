@@ -1,4 +1,7 @@
-# ImageFrameSvgStream — animated SVG streaming for ImageFrame
+# FrameGUI — animated SVG streaming for ImageFrame
+
+> Formerly published as ImageFrameSvgStream; the Java package
+> (`com.thelabcorner.svgstream`) and API type names are retained for compatibility.
 
 A small, crash-agnostic Paper add-on library that streams caller-supplied
 frames — static SVG, CSS-free **SMIL-animated** SVG, or plain
@@ -25,10 +28,10 @@ The add-on declares ImageFrame with `required: true` +
 ImageFrame is absent Paper refuses to load this plugin with a clear
 `UnknownDependencyException: [ImageFrame]` message instead of letting it
 half-work. Consumers that must survive its absence (Crash does) should
-soft-depend on `ImageFrameSvgStream` and reach it through a
+soft-depend on `FrameGUI` and reach it through a
 reflection-only bridge — see "Consuming from another plugin" below.
 
-Drop `imageframe-svg-stream-1.0.0-all.jar` (Batik 1.19 shaded/relocated
+Drop `frame-gui-1.1.0-all.jar` (Batik 1.19 shaded/relocated
 inside) next to `ImageFrame.jar` in `plugins/`. ImageFrame code itself is
 never shaded.
 
@@ -38,8 +41,8 @@ From the Crash repo root (the add-on is a Gradle subproject and shares the
 root version pins):
 
 ```bash
-./gradlew :imageframe-svg-stream:shadowJar   # imageframe-svg-stream/build/libs/imageframe-svg-stream-1.0.0-all.jar
-./gradlew :imageframe-svg-stream:test        # 13 library tests
+./gradlew :frame-gui:shadowJar   # frame-gui/build/libs/frame-gui-1.1.0-all.jar
+./gradlew :frame-gui:test        # 13 library tests
 ```
 
 ## Quick start
@@ -231,7 +234,7 @@ always-loaded classes. JVM verification eagerly loads referenced types
 and fails class verification even behind `getPlugin(...) != null` checks
 (observed in smoke testing). Reach the API reflectively (as Crash's
 `WallBootstrap` does) or split the bridge into a lazily-loaded class.
-Declare `<dependency name="ImageFrameSvgStream" required="false"/>` in your
+Declare `<dependency name="FrameGUI" required="false"/>` in your
 `paper-plugin.yml` so you are ordered after it when present.
 
 ## Interactive UI (opt-in, hidden by default)

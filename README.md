@@ -9,8 +9,8 @@ A casino-style multiplayer **crash** game for Minecraft (Paper), rebuilt from
    Adventure UI, Paper schedulers/commands, no Kotlin/Guava/InventoryFramework.
 3. **Optional ImageFrame wall** — the round is presented on an in-world
    map-tile wall: an SVG template rasterized to frames and streamed live by
-   the companion [**ImageFrameSvgStream** add-on](imageframe-svg-stream/README.md)
-   (this repo's `imageframe-svg-stream` module, which hard-depends on
+   the companion [**FrameGUI** add-on](frame-gui/README.md)
+   (this repo's `frame-gui` module, which hard-depends on
    ImageFrame and owns the animated fake-map streaming engine), performing
    the classic three-act crash presentation (betting → climb → crash)
    over a result that was fixed before the first frame. Crash itself is a
@@ -31,13 +31,13 @@ A casino-style multiplayer **crash** game for Minecraft (Paper), rebuilt from
 | Java | **25** (server and toolchain) |
 | Vault | Optional soft-depend — an economy provider must register a Vault `Economy` service (e.g. VaultUnlocked + EssentialsX) for betting; without it the plugin still enables and betting is disabled gracefully with an explanatory message |
 | ImageFrame | Optional — `com.loohp:ImageFrame:2026.1.7.0` (required by the wall add-on below) |
-| ImageFrameSvgStream | Optional add-on — `imageframe-svg-stream-1.0.0-all.jar` built from this repo; **hard-depends on ImageFrame** (`required: true`, join-classpath) and provides the wall streaming engine |
+| FrameGUI | Optional add-on — `frame-gui-1.1.0-all.jar` built from this repo; **hard-depends on ImageFrame** (`required: true`, join-classpath) and provides the wall streaming engine |
 
 ## Build
 
 ```bash
 ./gradlew build        # produces build/libs/Crash-3.0.0-all.jar and
-                       # imageframe-svg-stream/build/libs/imageframe-svg-stream-1.0.0-all.jar
+                       # frame-gui/build/libs/frame-gui-1.1.0-all.jar
 ./gradlew test         # unit + distribution + perf-budget tests (60 total: 20 Crash + 40 library)
 ```
 
@@ -216,7 +216,7 @@ Key settings: `auto-start`, `countdown-time` (10s), `post-game-time` (5s),
 ## ImageFrame wall
 
 The wall is an **optional** display: with ImageFrame and/or the
-ImageFrameSvgStream add-on absent, GUIs and gameplay are unaffected (Crash
+FrameGUI add-on absent, GUIs and gameplay are unaffected (Crash
 enables with the wall inactive and one explanatory log line — no per-frame
 spam). When present, the add-on's streamed-map loader (`crash:live_wall`,
 identifier kept from the original in-plugin implementation so existing
@@ -371,7 +371,7 @@ sh.kaden.crash
 
 The streaming engine itself — streamed ImageMap + loader, `PaletteMapper`,
 segment store, pacing, stats, SVG/SMIL rendering — lives in the separate
-**`imageframe-svg-stream/`** module (plugin `ImageFrameSvgStream`), which
+**`frame-gui/`** module (plugin `FrameGUI`), which
 hard-depends on ImageFrame (`required: true`, `join-classpath: true`) and
 fails to load cleanly when ImageFrame is absent. Crash reaches it only
 through the reflection-only `WallBootstrap` bridge: Paper's isolated
@@ -393,16 +393,16 @@ render to `build/wall-samples/` during tests.
 
 Exercised on a real Paper 26.3 (build 278) server, Java 25:
 
-- **With ImageFrame + ImageFrameSvgStream + Vault (26.3):** add-on loader
+- **With ImageFrame + FrameGUI + Vault (26.3):** add-on loader
   registered at `onLoad`; wall created (`#0`, 4×3); persisted and re-attached
   after restart (`Loaded 1 ImageMaps`); 220+ rounds settled across restarts
   and ledger samples independently re-verified with Python
   (`tools/verify_round.py`, `ALL_OK`); `/crash verify`, `history`, `fair`,
   `wall status` exercised.
 - **Without ImageFrame (26.3, extracted architecture):** Paper refuses to
-  load `ImageFrameSvgStream` (`UnknownDependencyException: [ImageFrame]` —
+  load `FrameGUI` (`UnknownDependencyException: [ImageFrame]` —
   the hard dependency working as designed); Crash still enables, starts
-  rounds, and reports the wall inactive (`ImageFrameSvgStream library not
+  rounds, and reports the wall inactive (`FrameGUI library not
   installed or not enabled`) with no repeated logging
   (`docs/smoke-evidence/smoke-absent-imageframe-log.txt`).
 - **Without Vault (26.3, ImageFrame present):** plugin enables with a clear
@@ -459,7 +459,7 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   grant rights the fork does not hold.
 - ImageFrame is GPL-3.0 and is used strictly as a separate, unmodified
   plugin: Crash references it only indirectly (soft dependency, nothing
-  shaded), and the `imageframe-svg-stream` add-on hard-depends on it the
+  shaded), and the `frame-gui` add-on hard-depends on it the
   same way — no ImageFrame code is shaded into or distributed with either
   jar. Batik is shaded (relocated) into the add-on jar only; Configurate
   into Crash; upstream notices are retained in the artifacts at build

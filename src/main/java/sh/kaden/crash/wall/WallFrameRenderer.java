@@ -17,7 +17,7 @@ import java.util.Locale;
 /**
  * Renders one wall frame from a {@link WallSnapshot}. Crash-side
  * presentation only: SVG rasterization is delegated to the
- * imageframe-svg-stream library's SvgScene; no Bukkit types here, so it
+ * frame-gui library's SvgScene; no Bukkit types here, so it
  * is unit-testable headlessly and measurable.
  *
  * <p>Two modes:</p>

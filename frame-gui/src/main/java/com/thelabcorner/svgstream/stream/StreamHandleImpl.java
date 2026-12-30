@@ -571,6 +571,7 @@ public final class StreamHandleImpl implements StreamHandle {
                     Location backing = origin.clone().add(rightX * col, rowFromBottom, rightZ * col);
                     Location spawn = backing.clone().add(0.5, 0.5, 0.5).add(facing.getDirection().multiply(0.501));
                     ItemFrame frame = nearestItemFrame(world, spawn, claimed);
+                    boolean spawned = frame == null;
                     if (frame == null) {
                         frame = world.spawn(spawn, ItemFrame.class, e -> {
                             e.setFacingDirection(facing, true);
@@ -597,6 +598,9 @@ public final class StreamHandleImpl implements StreamHandle {
                     // frames in 45-degree steps (the rotated-wall screenshot bug).
                     frame.setRotation(Rotation.NONE);
                     placedFrameIds.add(frame.getUniqueId());
+                    if (spawned) {
+                        trackSpawnedFrame(frame);
+                    }
                     if (tileIndex == -1) {
                         throw new IllegalStateException("unreachable");
                     }
@@ -606,6 +610,50 @@ public final class StreamHandleImpl implements StreamHandle {
             recomputeWallPlane();
         }
         persistStoredWall();
+    }
+
+    // Cached reflective handles into ImageFrame's animation tracking (see trackSpawnedFrame).
+    private static volatile java.lang.reflect.Method HANDLE_ENTITY;
+    private static volatile java.lang.reflect.Field ITEM_FRAMES;
+    private static volatile boolean TRACKING_HOOK_FAILED;
+
+    /**
+     * Registers a just-spawned frame with ImageFrame's AnimatedFakeMapManager.
+     * API-spawned frames in already-loaded chunks are missed by the manager's
+     * discovery (initial scan/chunk-load/player-place/interact), and a frame
+     * indexed before its map item was set is stuck with EMPTY animation data
+     * (its contains-key guard blocks re-registration) — so drop any stale
+     * entry first, then re-run its handler now that the item is in place.
+     * Reflection is confined to this spawn path (lookups cached once).
+     */
+    private void trackSpawnedFrame(final ItemFrame frame) {
+        try {
+            Object manager = ImageFrame.animatedFakeMapManager;
+            if (manager == null) {
+                return;
+            }
+            if (HANDLE_ENTITY == null) {
+                synchronized (StreamHandleImpl.class) {
+                    if (HANDLE_ENTITY == null) {
+                        java.lang.reflect.Method m = manager.getClass().getDeclaredMethod(
+                                "handleEntity", Entity.class);
+                        m.setAccessible(true);
+                        HANDLE_ENTITY = m;
+                        java.lang.reflect.Field f = manager.getClass().getDeclaredField("itemFrames");
+                        f.setAccessible(true);
+                        ITEM_FRAMES = f;
+                    }
+                }
+            }
+            ((java.util.Map<?, ?>) ITEM_FRAMES.get(manager)).remove(frame.getUniqueId());
+            HANDLE_ENTITY.invoke(manager, frame);
+        } catch (Throwable t) {
+            if (!TRACKING_HOOK_FAILED) {
+                TRACKING_HOOK_FAILED = true;
+                plugin.getLogger().warning("[" + config.name() + "] could not register spawned frame with "
+                        + "ImageFrame animation tracking (it will animate after chunk reload/interact): " + t.getMessage());
+            }
+        }
     }
 
     private ItemFrame nearestItemFrame(final org.bukkit.World world, final Location spawn,
