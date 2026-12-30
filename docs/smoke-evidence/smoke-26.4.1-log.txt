@@ -1,0 +1,8 @@
+[01:07:04] [ServerMain/INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Windows 11 10.0 (amd64)
+[01:07:11] [Server thread/INFO]: This server is running Paper version 26.4.1-94-main@49db02f (2026-12-29T08:55:31Z) (Implementing API version 26.4.1.build.94-beta)
+[01:07:11] [Server thread/INFO]: [ImageFrame] Registered ImageMapLoader crash:live_wall
+[01:07:11] [Server thread/INFO]: [Crash] Registered Crash live-wall ImageMapLoader with ImageFrame (crash:live_wall).
+[01:07:22] [Server thread/INFO]: [Crash] Crash enabled: provably-fair rounds, 2.0% house edge, wall inactive (not configured; run /crash wall setup).
+[01:07:43] [CrashWallRender/INFO]: [Crash] Crash wall created as ImageFrame map #0 (4x3).
+[01:08:04] [Server thread/INFO]: Wall: configured (4x3 tiles) at 4 fps
+[01:08:11] [Server thread/INFO]: VERIFIED - commitment and crash point recompute exactly.

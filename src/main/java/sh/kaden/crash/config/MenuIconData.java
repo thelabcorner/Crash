@@ -2,14 +2,12 @@ package sh.kaden.crash.config;
 
 import sh.kaden.crash.utils.ItemBuilder;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.ComponentSerializer;
-import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -114,7 +112,10 @@ public class MenuIconData {
             return itemStack;
         }
 
-        final @NonNull ItemMeta meta = Bukkit.getItemFactory().getItemMeta(material);
+        final @Nullable ItemMeta meta = Bukkit.getItemFactory().getItemMeta(material);
+        if (meta == null) {
+            return itemStack;
+        }
 
         if (name != null) {
             ItemBuilder.setName(meta, name);

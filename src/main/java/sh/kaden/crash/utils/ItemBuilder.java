@@ -8,297 +8,136 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 
 /**
- * ItemBuilder class.
+ * ItemBuilder using the Adventure ItemMeta API (Paper 26.x). No legacy
+ * string-name/lore code paths remain.
  */
 public class ItemBuilder {
 
-    /**
-     * ItemStack instance.
-     */
-    private final @NonNull ItemStack item;
+    private final ItemStack item;
+    private ItemMeta meta;
 
-    /**
-     * ItemMeta instance.
-     */
-    private @Nullable ItemMeta meta;
-
-    /**
-     * Construct ItemBuilder with an ItemStack.
-     *
-     * @param item ItemStack to base the the new item from
-     */
-    public ItemBuilder(final @NonNull ItemStack item) {
+    public ItemBuilder(final ItemStack item) {
         this.item = item.clone();
         this.meta = this.item.getItemMeta();
     }
 
-    /**
-     * Construct ItemBuilder with a Material.
-     *
-     * @param material creates an ItemStack and the builder from a material
-     */
-    public ItemBuilder(final @NonNull Material material) {
+    public ItemBuilder(final Material material) {
         this(new ItemStack(material));
     }
 
-    /**
-     * Build ItemStack from set properties.
-     *
-     * @return the built ItemStack
-     */
-    public @NonNull ItemStack build() {
+    public ItemStack build() {
         if (this.meta != null) {
             this.item.setItemMeta(this.meta);
         }
-
         return this.item;
     }
 
-    /**
-     * Set the quantity of the ItemStack.
-     *
-     * @param amount the ItemStacks quantity
-     * @return the builder
-     */
-    public @NonNull ItemBuilder amount(final @NonNull Integer amount) {
+    private ItemMeta ensureMeta() {
+        if (this.meta == null) {
+            this.meta = Bukkit.getItemFactory().getItemMeta(this.item.getType());
+        }
+        return this.meta;
+    }
+
+    public ItemBuilder amount(final Integer amount) {
         this.item.setAmount(amount);
         return this;
     }
 
-    /**
-     * Set the name of the ItemStack.
-     *
-     * @param name the ItemStacks display name
-     * @return the builder
-     */
-    public @NonNull ItemBuilder name(final @Nullable String name) {
-        if (this.meta == null) {
-            this.meta = Bukkit.getItemFactory().getItemMeta(this.item.getType());
-        }
-
-        this.meta.setDisplayName(name);
-
+    public ItemBuilder name(final String name) {
+        ensureMeta().displayName(LegacyComponentSerializer.legacyAmpersand().deserialize(name));
         return this;
     }
 
-    /**
-     * Set the name of the ItemStack.
-     *
-     * @param component the ItemStack's display name
-     * @return this builder
-     */
-    public @NonNull ItemBuilder name(final @NonNull Component component) {
-        if (this.meta == null) {
-            this.meta = Bukkit.getItemFactory().getItemMeta(this.item.getType());
-        }
-
-        ItemBuilder.setName(this.meta, component);
-
+    public ItemBuilder name(final Component component) {
+        ensureMeta().displayName(component);
         return this;
     }
 
-    /**
-     * Set the Lore of the ItemStack.
-     *
-     * @param lines the lines to set the ItemStacks lore to
-     * @return the builder
-     */
-    public @NonNull ItemBuilder lore(final @NonNull List<String> lines) {
-        if (this.meta != null) {
-            this.meta.setLore(lines);
+    public ItemBuilder lore(final List<String> lines) {
+        List<Component> components = new ArrayList<>(lines.size());
+        for (String line : lines) {
+            components.add(LegacyComponentSerializer.legacyAmpersand().deserialize(line));
         }
-
+        ensureMeta().lore(components);
         return this;
     }
 
-    /**
-     * Set the Lore of the ItemStack.
-     *
-     * @param lines the lines to set the ItemStacks lore to
-     * @return the builder
-     */
-    public @NonNull ItemBuilder loreComponent(final @NonNull List<Component> lines) {
-        if (this.meta != null) {
-            ItemBuilder.setLore(this.meta, lines);
-        }
-
+    public ItemBuilder loreComponent(final List<Component> lines) {
+        ensureMeta().lore(new ArrayList<>(lines));
         return this;
     }
 
-    /**
-     * Add a line of lore to the ItemStack.
-     *
-     * @param lines the lines to add to the ItemStacks lore
-     * @return the builder
-     */
-    public @NonNull ItemBuilder loreAdd(final @NonNull String... lines) {
-        if (this.meta != null) {
-            List<String> lore = this.meta.getLore();
-
-            if (lore == null) {
-                lore = new ArrayList<>();
-            }
-
-            lore.addAll(Arrays.asList(lines));
-            this.meta.setLore(lore);
+    public ItemBuilder loreAdd(final String... lines) {
+        List<Component> lore = getLore(ensureMeta());
+        for (String line : lines) {
+            lore.add(LegacyComponentSerializer.legacyAmpersand().deserialize(line));
         }
-
+        ensureMeta().lore(lore);
         return this;
     }
 
-    /**
-     * Add a line of lore to the ItemStack.
-     *
-     * @param lines the lines to add to the ItemStacks lore
-     * @return the builder
-     */
-    public @NonNull ItemBuilder loreAdd(final @NonNull Component... lines) {
-        if (this.meta != null) {
-            ItemBuilder.setLore(this.meta, Arrays.asList(lines));
-        }
-
+    public ItemBuilder loreAdd(final Component... lines) {
+        List<Component> lore = getLore(ensureMeta());
+        lore.addAll(Arrays.asList(lines));
+        ensureMeta().lore(lore);
         return this;
     }
 
-    /**
-     * Add a line of lore to the ItemStack.
-     *
-     * @param lines the lines to add to the ItemStacks lore
-     * @return the builder
-     */
-    public @NonNull ItemBuilder loreAdd(final @NonNull List<Component> lines) {
-        if (this.meta != null) {
-            ItemBuilder.setLore(meta, lines);
-        }
-
+    public ItemBuilder loreAdd(final List<Component> lines) {
+        List<Component> lore = getLore(ensureMeta());
+        lore.addAll(lines);
+        ensureMeta().lore(lore);
         return this;
     }
 
-    /**
-     * Remove all lines of an ItemStacks lore.
-     *
-     * @return the builder
-     */
-    public @NonNull ItemBuilder clearLore() {
-        if (this.meta != null) {
-            this.meta.setLore(new ArrayList<>());
-        }
-
+    public ItemBuilder clearLore() {
+        ensureMeta().lore(new ArrayList<>());
         return this;
     }
 
-    /**
-     * Remove last line of lore from an ItemStack.
-     *
-     * @return the builder
-     */
-    public @NonNull ItemBuilder loreRemoveLast() {
-        if (this.meta != null) {
-            final List<String> lore = this.meta.getLore();
-
-            if (lore != null && !lore.isEmpty()) {
-                lore.remove(lore.size() - 1);
-            }
-
-            this.meta.setLore(lore);
+    public ItemBuilder loreRemoveLast() {
+        List<Component> lore = getLore(ensureMeta());
+        if (!lore.isEmpty()) {
+            lore.remove(lore.size() - 1);
         }
-
+        ensureMeta().lore(lore);
         return this;
     }
 
-    /**
-     * Add a flag to an ItemStack.
-     *
-     * @param flag the ItemFlag to add the the ItemStack
-     * @return the builder
-     */
-    public @NonNull ItemBuilder flag(final @NonNull ItemFlag flag) {
-        if (this.meta != null) {
-            this.meta.addItemFlags(flag);
-        }
-
+    public ItemBuilder flag(final ItemFlag flag) {
+        ensureMeta().addItemFlags(flag);
         return this;
     }
 
-    /**
-     * Adds an Enchantment to an ItemStack.
-     *
-     * @param enchantment the Enchantment to add to the ItemStack
-     * @param level       the Level of the Enchantment
-     * @return the builder
-     */
-    public @NonNull ItemBuilder enchant(final @NonNull Enchantment enchantment, final int level) {
-        if (this.meta != null) {
-            this.meta.addEnchant(enchantment, level, true);
-        }
-
+    public ItemBuilder enchant(final Enchantment enchantment, final int level) {
+        ensureMeta().addEnchant(enchantment, level, true);
         return this;
     }
 
-    /**
-     * Sets the lore of an ItemMeta.
-     *
-     * @param itemMeta   ItemMeta to apply lore to.
-     * @param components List of Components to use when setting lore.
-     */
-    public static void setLore(final @NonNull ItemMeta itemMeta, final @NonNull List<Component> components) {
-        final @NonNull List<String> lore = new ArrayList<>();
-
-        for (final @NonNull Component component : components) {
-            lore.add(LegacyComponentSerializer.legacySection().serialize(component));
-        }
-
-        itemMeta.setLore(lore);
+    public static void setLore(final ItemMeta itemMeta, final List<Component> components) {
+        itemMeta.lore(new ArrayList<>(components));
     }
 
-    /**
-     * Gets the lore of an ItemMeta.
-     *
-     * @param itemMeta ItemMeta to get lore of.
-     * @return A List of Components for the lore. May be empty if there was no lore on the ItemMeta.
-     */
-    public static @NonNull List<Component> getLore(final @NonNull ItemMeta itemMeta) {
-        if (!itemMeta.hasLore()) {
+    public static List<Component> getLore(final ItemMeta itemMeta) {
+        if (!itemMeta.hasLore() || itemMeta.lore() == null) {
             return new ArrayList<>();
         }
-
-        final @NonNull List<String> lore = Objects.requireNonNull(itemMeta.getLore());
-
-        final @NonNull List<Component> loreComponents = new ArrayList<>();
-
-        if (lore.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        for (final @NonNull String loreString : lore) {
-            loreComponents.add(LegacyComponentSerializer.legacyAmpersand().deserialize(loreString));
-        }
-
-        return loreComponents;
+        return new ArrayList<>(itemMeta.lore());
     }
 
-    /**
-     * Sets the name of an ItemMeta.
-     * @param itemMeta ItemMeta to set name for.
-     * @param component Component to use as the display name.
-     */
-    public static void setName(final @NonNull ItemMeta itemMeta, final @NonNull Component component) {
-        itemMeta.setDisplayName(LegacyComponentSerializer.legacySection().serialize(component));
+    public static void setName(final ItemMeta itemMeta, final Component component) {
+        itemMeta.displayName(component);
     }
 
-    /**
-     * Returns the display name of an ItemMeta.
-     */
-    public static @NonNull Component getName(final @NonNull ItemMeta meta) {
-        return Objects.requireNonNullElse(meta.displayName(), Component.empty());
+    public static Component getName(final ItemMeta meta) {
+        Component name = meta.displayName();
+        return name == null ? Component.empty() : name;
     }
 }

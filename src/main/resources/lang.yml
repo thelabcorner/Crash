@@ -1,0 +1,58 @@
+# NOTE: All language configuration uses MiniMessage.
+# Check out the usage guide here: https://docs.adventure.kyori.net/minimessage.html#format
+
+crash-inventory-title: "<red><bold>Crash</bold></red>"
+
+# Placeholders:
+# {money} - bet amount
+cashout-message: "<green>You have cashed out <aqua>{money}</aqua>!</green>"
+bet-message: "<green>You have placed a bet for <aqua>{money}</aqua>!</green>"
+bet-queued-message: "<green>You have placed a bet for <aqua>{money}</aqua>! As a round is already running, your bet is queued for the next round.</green>"
+bet-refunded-message: "<yellow>Your bet of <aqua>{money}</aqua> was refunded.</yellow>"
+
+economy-unavailable: "<red>Betting is unavailable: {reason}.</red>"
+not-a-number: "<red>Please enter a valid bet (e.g. 1000).</red>"
+not-enough-balance: "<red>You don't have enough balance to place this bet.</red>"
+over-max-bet: "<red>You cannot bet that much! Max bet is {max}.</red>"
+already-bet: "<red>You have already bet!</red>"
+invalid-bet: "<red>Bet must be greater than zero.</red>"
+no-active-bet: "<red>You have no bet to cash out.</red>"
+not-running-bet: "<red>Crash is not running right now.</red>"
+
+clientseed-set: "<green>Your client seed for upcoming rounds is now <aqua>{seed}</aqua>.</green>"
+clientseed-cleared: "<green>Your client seed was cleared; the default seed will be used.</green>"
+clientseed-show: "<gray>Your client seed: <aqua>{seed}</aqua></gray>"
+clientseed-invalid: "<red>Invalid client seed. Use 1-64 characters from A-Z a-z 0-9 . _ -</red>"
+
+verify-header: "<bold><aqua>Crash round #{nonce} verification</aqua></bold>"
+verify-commitment: "<gray>Commitment (published before bets): <white>{commitment}</white></gray>"
+verify-server-seed: "<gray>Revealed server seed: <white>{seed}</white></gray>"
+verify-client-seed: "<gray>Client seed: <white>{seed}</white></gray>"
+verify-crash: "<gray>Crash point: <white>{crash}x</white></gray>"
+verify-result-ok: "<green>VERIFIED - commitment and crash point recompute exactly.</green>"
+verify-result-bad: "<red>VERIFICATION FAILED - data does not recompute.</red>"
+verify-not-found: "<red>No revealed round #{nonce} exists.</red>"
+
+history-header: "<bold><aqua>Recent crash rounds</aqua></bold>"
+history-empty: "<red>No rounds have been played yet.</red>"
+
+fair-status: "<gray>Round <white>#{nonce}</white> - commitment <white>{commitment}</white> - edge <white>{edge}</white> - RTP <white>{rtp}</white></gray>"
+
+admin-start: "<green>Crash game started.</green>"
+admin-stop: "<yellow>Crash game stopped. Active bets were refunded.</yellow>"
+admin-pause: "<yellow>Crash game paused.</yellow>"
+admin-resume: "<green>Crash game resumed.</yellow>"
+admin-no-permission: "<red>You do not have permission to do that.</red>"
+admin-already-running: "<red>The crash game is already running.</red>"
+admin-not-running: "<red>The crash game is not running.</red>"
+admin-pause-unsupported: "<red>Pause is only available during betting or climbing.</red>"
+
+wall-status-on: "<gray>Wall: <green>configured</green> ({width}x{height} tiles) at <white>{fps} fps</white></gray>"
+wall-status-off: "<gray>Wall: <yellow>unavailable</yellow> - {reason}</gray>"
+wall-setup-done: "<green>Wall created. Place the delivered filled maps into item frames in a {width}x{height} grid (top-left first), then look at the wall.</green>"
+wall-setup-console: "<green>Wall creation started in the background. Run /crash wall status to check, and /crash wall setup in-game to receive the maps.</green>"
+wall-setup-need-imageframe: "<red>ImageFrame is not installed; the wall cannot be set up.</red>"
+wall-clear-done: "<yellow>Wall configuration cleared.</yellow>"
+
+usage: "<gray>Usage: /crash [bet|cashout|history [n]|verify [round]|clientseed [seed|clear]|fair|admin <start|stop|pause|resume>|wall <setup|clear|status>]</gray>"
+players-only: "<red>Only players can use this command.</red>"

@@ -1,177 +1,245 @@
 package sh.kaden.crash.game.crash;
 
-import sh.kaden.crash.config.Lang;
-import sh.kaden.crash.exception.NotEnoughBalanceException;
-import net.kyori.adventure.platform.bukkit.BukkitAudiences;
-import net.milkbowl.vault.economy.Economy;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.RegisteredServiceProvider;
-import org.bukkit.plugin.java.JavaPlugin;
-import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import sh.kaden.crash.config.Lang;
+import sh.kaden.crash.economy.EconomyGateway;
+import sh.kaden.crash.exception.EconomyUnavailableException;
+import sh.kaden.crash.exception.NotEnoughBalanceException;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Manages interactions for player bets.
+ * Bet bookkeeping. All methods run on the main/global thread.
+ *
+ * <p>Performance: bets live in two insertion-ordered maps (current round /
+ * next round). A monotonically increasing {@code betsVersion} lets menus
+ * detect changes in O(1) instead of iterating the maps per viewer per
+ * tick. No IO happens here except Vault calls from explicit player/admin
+ * actions.</p>
  */
 public class BetManager {
 
-    private final @NonNull Economy economy;
-    private final @NonNull CrashManager crashManager;
-    private final @NonNull Lang lang;
+    public enum BetTarget { CURRENT, NEXT }
 
-    /**
-     * The Map which stores the player bets.
-     */
-    private @NonNull HashMap<UUID, Double> betMap;
+    private final EconomyGateway economy;
+    private final CrashManager crashManager;
+    private final Lang lang;
 
-    /**
-     * The Map which stores queued player bets.
-     */
-    private final @NonNull HashMap<UUID, Double> queuedBetMap;
+    private final Map<UUID, Double> currentBets = new LinkedHashMap<>();
+    private final Map<UUID, Double> nextBets = new LinkedHashMap<>();
+    private final Map<UUID, Long> cashedOutMultiplierCents = new HashMap<>();
+    private final Map<UUID, Long> cashedOutPaidCents = new HashMap<>();
+    private long betsVersion = 0;
+    private long totalPaidCents = 0;
 
-    /**
-     * The Map which stores cashed out bets.
-     */
-    private final @NonNull Map<UUID, Double> cashoutMap;
-
-    public BetManager(
-            final @NonNull JavaPlugin plugin,
-            final @NonNull CrashManager crashManager,
-            final @NonNull Lang lang
-    ) {
+    public BetManager(final EconomyGateway economy, final CrashManager crashManager, final Lang lang) {
         this.crashManager = crashManager;
         this.lang = lang;
-        this.betMap = new HashMap<>();
-        this.queuedBetMap = new HashMap<>();
-        this.cashoutMap = new HashMap<>();
+        this.economy = economy;
+    }
 
-        final @Nullable RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
+    public EconomyGateway getEconomy() {
+        return economy;
+    }
 
-        if (rsp == null) {
-            throw new RuntimeException("The Vault Economy API could not be found!");
+    public boolean isEconomyAvailable() {
+        return economy.isAvailable();
+    }
+
+    public String economyUnavailableReason() {
+        return economy.unavailableReason();
+    }
+
+    public Map<UUID, Double> getBets() {
+        return new HashMap<>(currentBets);
+    }
+
+    public Map<UUID, Double> getNextBets() {
+        return new HashMap<>(nextBets);
+    }
+
+    /** O(1) change signature for menu diffing. */
+    public long betsVersion() {
+        return betsVersion;
+    }
+
+    public void placeBet(final Player player, final double bet) throws NotEnoughBalanceException {
+        if (bet <= 0 || Double.isNaN(bet) || Double.isInfinite(bet)) {
+            throw new IllegalArgumentException("bet must be a positive finite amount");
         }
-
-        this.economy = rsp.getProvider();
-
-    }
-
-    /**
-     * @return A map of bets where the key is a player UUID and the value is how much they bet.
-     */
-    public @NonNull Map<UUID, Double> getBets() {
-        return new HashMap<>(this.betMap);
-    }
-
-    /**
-     * Places a bet for a player and withdraws the bet from their account.
-     *
-     * @param player Player to place bet for.
-     * @param bet    bet amount.
-     * @throws NotEnoughBalanceException thrown if {@code player} does not have enough balance to place {@code bet}.
-     */
-    public void placeBet(final @NonNull Player player, final double bet) throws NotEnoughBalanceException {
-        final double playerBalance = economy.getBalance(player);
-
-        if (playerBalance >= bet) {
-            economy.withdrawPlayer(player, bet);
-            if (crashManager.getGameState() == CrashManager.GameState.RUNNING) {
-                this.queuedBetMap.put(player.getUniqueId(), bet);
-                player.sendMessage(lang.c("bet-queued-message", Map.of("{money}", Lang.formatCurrency(bet))));
-            } else {
-                player.sendMessage(lang.c("bet-message", Map.of("{money}", Lang.formatCurrency(bet))));
-                this.betMap.put(player.getUniqueId(), bet);
-            }
+        if (!economy.isAvailable()) {
+            throw new EconomyUnavailableException(economy.unavailableReason());
+        }
+        UUID id = player.getUniqueId();
+        if (currentBets.containsKey(id) || nextBets.containsKey(id)) {
+            return; // command/menu layer already guard; never double-withdraw
+        }
+        double balance = economy.balance(player);
+        if (balance < bet) {
+            throw new NotEnoughBalanceException(player, bet, balance);
+        }
+        if (!economy.withdraw(player, bet)) {
+            throw new NotEnoughBalanceException(player, bet, balance);
+        }
+        if (crashManager.betTarget() == BetTarget.CURRENT) {
+            currentBets.put(id, bet);
+            player.sendMessage(lang.c("bet-message", Map.of("{money}", Lang.formatCurrency(bet))));
         } else {
-            throw new NotEnoughBalanceException(player, bet, playerBalance);
+            nextBets.put(id, bet);
+            player.sendMessage(lang.c("bet-queued-message", Map.of("{money}", Lang.formatCurrency(bet))));
         }
-
+        betsVersion++;
     }
 
-    /**
-     * Gets a bet for a player.
-     *
-     * @param player Player to get bet for.
-     * @return the amount the player bet.
-     */
-    public double getBet(final @NonNull OfflinePlayer player) {
-        return this.betMap.getOrDefault(player.getUniqueId(), 0D);
+    public double getBet(final OfflinePlayer player) {
+        return currentBets.getOrDefault(player.getUniqueId(), 0D);
     }
 
-    /**
-     * Removes a bet for a player
-     *
-     * @param player player to remove bet for
-     */
-    public void removeBet(final @NonNull OfflinePlayer player) {
-        this.betMap.remove(player.getUniqueId());
+    public boolean didBet(final OfflinePlayer player) {
+        return currentBets.containsKey(player.getUniqueId());
     }
 
-
-    /**
-     * @param player Player to check.
-     * @return true if the player has a bet placed, false if not.
-     */
-    public boolean didBet(final @NonNull OfflinePlayer player) {
-        return this.betMap.containsKey(player.getUniqueId());
+    public boolean didBetNext(final OfflinePlayer player) {
+        return nextBets.containsKey(player.getUniqueId());
     }
 
-    /**
-     * @param player Player to check.
-     * @return the value of their cashout at the current multiplier.
-     */
-    public double getCashout(final @NonNull OfflinePlayer player) {
-        if (!this.didBet(player)) {
+    public boolean didBetEither(final OfflinePlayer player) {
+        return didBet(player) || didBetNext(player);
+    }
+
+    public long getBetCents(final OfflinePlayer player) {
+        return Math.round(getBet(player) * 100.0);
+    }
+
+    /** Cashout value right now, in integer cents (round-half-up). */
+    public long getCashoutCents(final OfflinePlayer player) {
+        if (!didBet(player)) {
             return 0;
         }
-        return Math.round(this.getBet(player) * this.crashManager.getCurrentMultiplier() * 100.0) / 100.0;
+        long betCents = getBetCents(player);
+        long multCents = crashManager.getCurrentMultiplierCents();
+        return (betCents * multCents + 50) / 100;
     }
 
-    /**
-     * Returns a Set of UUIDs of players who cashed out.
-     */
+    public double getCashout(final OfflinePlayer player) {
+        return getCashoutCents(player) / 100.0;
+    }
+
     public Set<UUID> getCashedOutPlayers() {
-        return this.cashoutMap.keySet();
+        return cashedOutMultiplierCents.keySet();
+    }
+
+    public int getCashedCount() {
+        return cashedOutMultiplierCents.size();
+    }
+
+    public long getTotalPaidCents() {
+        return totalPaidCents;
     }
 
     /**
-     * Removes all placed bets from the map.
+     * Pool of not-yet-cashed current bets. The authoritative round pool is
+     * the value captured by the fairness service at lock time; this live
+     * figure (wall display) decreases on cashout.
      */
-    public void reset() {
-        this.cashoutMap.clear();
-        this.betMap.clear();
-    }
-
-    /**
-     * Runs methods for a new game.
-     */
-    public void newGame() {
-        reset();
-        this.betMap.putAll(queuedBetMap);
-        queuedBetMap.clear();
-    }
-
-    /**
-     * Cashes out a player.
-     *
-     * @param player Player to cashout.
-     */
-    public void cashout(final @NonNull OfflinePlayer player) {
-        if (this.didBet(player)) {
-            final double cashout = getCashout(player);
-            if (cashout != 0) {
-                economy.depositPlayer(player, cashout);
-                if (player.isOnline()) {
-                    ((Player) player).sendMessage(lang.c("cashout-message", Map.of("{money}", Lang.formatCurrency(cashout))));
-                }
-            }
-            removeBet(player);
+    public long currentPoolCents() {
+        long sum = 0;
+        for (double bet : currentBets.values()) {
+            sum += Math.round(bet * 100.0);
         }
+        return sum;
     }
 
+    public int currentBettorCount() {
+        return currentBets.size() + cashedOutMultiplierCents.size();
+    }
+
+    /** Moves next-round bets into the current round at the crash boundary. */
+    public void newGame() {
+        currentBets.clear();
+        currentBets.putAll(nextBets);
+        nextBets.clear();
+        cashedOutMultiplierCents.clear();
+        cashedOutPaidCents.clear();
+        totalPaidCents = 0;
+        betsVersion++;
+    }
+
+    /** Refunds every outstanding bet (current + next). Cashed-out winnings are kept. */
+    public int refundAll() {
+        int refunded = 0;
+        refunded += refundMap(currentBets);
+        refunded += refundMap(nextBets);
+        currentBets.clear();
+        nextBets.clear();
+        cashedOutMultiplierCents.clear();
+        cashedOutPaidCents.clear();
+        totalPaidCents = 0;
+        betsVersion++;
+        return refunded;
+    }
+
+    private int refundMap(final Map<UUID, Double> bets) {
+        int count = 0;
+        for (Map.Entry<UUID, Double> e : bets.entrySet()) {
+            OfflinePlayer player = org.bukkit.Bukkit.getOfflinePlayer(e.getKey());
+            if (economy.isAvailable()) {
+                economy.deposit(player, e.getValue());
+            }
+            if (player.isOnline()) {
+                ((Player) player).sendMessage(lang.c("bet-refunded-message",
+                        Map.of("{money}", Lang.formatCurrency(e.getValue()))));
+            }
+            count++;
+        }
+        return count;
+    }
+
+    /** Clears all maps without refunding (internal state transitions only). */
+    public void reset() {
+        currentBets.clear();
+        nextBets.clear();
+        cashedOutMultiplierCents.clear();
+        cashedOutPaidCents.clear();
+        totalPaidCents = 0;
+        betsVersion++;
+    }
+
+    /**
+     * Cashes a player out at the current multiplier.
+     *
+     * @return cents paid, or 0 if there was nothing to cash out.
+     */
+    public long cashout(final OfflinePlayer player) {
+        UUID id = player.getUniqueId();
+        if (!currentBets.containsKey(id)) {
+            return 0;
+        }
+        if (crashManager.getGameState() != CrashManager.GameState.RUNNING) {
+            return 0;
+        }
+        long cashCents = getCashoutCents(player);
+        if (cashCents <= 0) {
+            return 0;
+        }
+        double amount = cashCents / 100.0;
+        if (!economy.isAvailable() || !economy.deposit(player, amount)) {
+            return 0;
+        }
+        currentBets.remove(id);
+        cashedOutMultiplierCents.put(id, crashManager.getCurrentMultiplierCents());
+        cashedOutPaidCents.put(id, cashCents);
+        totalPaidCents += cashCents;
+        betsVersion++;
+        if (player.isOnline()) {
+            ((Player) player).sendMessage(lang.c("cashout-message",
+                    Map.of("{money}", Lang.formatCurrency(amount))));
+        }
+        return cashCents;
+    }
 }

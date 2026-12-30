@@ -1,8 +1,0 @@
-name: BlueCasino
-version: @version@
-main: sh.kaden.casino.CasinoPlugin
-api-version: 1.16
-authors: [ bluely ]
-description: A suite of casino-inspired games!
-website: kscott.dev
-depend: [Vault]

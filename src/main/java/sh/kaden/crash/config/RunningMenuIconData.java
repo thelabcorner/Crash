@@ -2,8 +2,8 @@ package sh.kaden.crash.config;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
-import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;

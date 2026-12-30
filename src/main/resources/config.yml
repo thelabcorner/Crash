@@ -1,0 +1,55 @@
+# Crash plugin configuration.
+# All durations are in seconds unless a key says ticks.
+
+# Automatically start the crash round loop when the server enables the plugin.
+auto-start: true
+
+# How long (seconds) the betting / countdown phase lasts before a round locks.
+# The fairness commitment for the round is published before this phase begins.
+countdown-time: 10
+
+# How long (seconds) the post-crash screen stays up before the next betting phase.
+post-game-time: 5
+
+# Act III impact-animation length (seconds) within the post-game phase.
+# Values are clamped to [1.4, 3.0] by the wall renderer.
+crash-animation-seconds: 2.5
+
+# Game tick interval in Minecraft ticks while a round is climbing.
+# Lower = smoother multiplier progression; the tick itself is O(1) integer work.
+game-tick: 5
+
+# Exponential climb speed: multiplierCents = round(multiplierCents * (1 + this)).
+crash-speed-multiplier: 0.03
+
+# Maximum bet. Set to -1 to disable the cap.
+max-bet: 50000
+
+fairness:
+  # House edge as a fraction. RTP = 1 - house-edge for every cash-out target.
+  # 0.02 = 98% RTP (default), 0.01 = 99% RTP.
+  house-edge: 0.02
+  # Optional hard cap on the crash point (e.g. 1000.00). -1 disables.
+  # NOTE: capping changes the RTP slightly; the value used is recorded per round.
+  max-crash-point: -1
+  # Client seed used for a round when no bettor contributed a personal seed.
+  # Any string matching [A-Za-z0-9._-]{1,64} is accepted.
+  default-client-seed: "crash"
+
+wall:
+  # The ImageFrame wall is optional. With ImageFrame absent, GUIs still work.
+  enabled: true
+  # Wall size in map tiles (each tile is 128x128 px). Default 4x3 = 512x384.
+  width: 4
+  height: 3
+  # Frame rate cap for streamed wall frames. Frames are dropped, never queued,
+  # when a render takes longer than the frame interval.
+  fps: 4
+  # SVG_FULL: the whole frame (incl. dynamic curve/pills) is generated as SVG
+  # and rasterized with Batik every frame.
+  # SVG_BACKGROUND: the static SVG backdrop is rasterized once per size and the
+  # dynamic layer is drawn with Java2D on top (cheaper; preferred on slow CPUs).
+  renderer-mode: SVG_BACKGROUND
+  # Filesystem location (relative to the plugin data folder) of the SVG
+  # template. The bundled default is copied there on first use.
+  template: "wall.svg"

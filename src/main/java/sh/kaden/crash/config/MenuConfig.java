@@ -6,9 +6,8 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
-import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -60,12 +59,12 @@ public class MenuConfig {
     /**
      * The header to display for the other-bets-list.
      */
-    private @MonotonicNonNull Component otherBetsListHeader;
+    private Component otherBetsListHeader;
 
     /**
      * The format to use to display a bet.
      */
-    private @MonotonicNonNull Component otherBetsListFormat;
+    private Component otherBetsListFormat;
 
     /**
      * JavaPlugin reference.
@@ -75,7 +74,7 @@ public class MenuConfig {
     /**
      * The root config.conf config node.
      */
-    private @MonotonicNonNull CommentedConfigurationNode root;
+    private CommentedConfigurationNode root;
 
     /**
      * Constructs the config, and loads it.
@@ -93,8 +92,8 @@ public class MenuConfig {
         this.runningIcons = new HashMap<>();
 
         // Save config to file if it doesn't already exist
-        if (!new File(this.plugin.getDataFolder(), "menu.conf").exists()) {
-            plugin.saveResource("menu.conf", true);
+        if (!new File(this.plugin.getDataFolder(), "menu.yml").exists()) {
+            plugin.saveResource("menu.yml", false);
         }
 
         // Load the config
@@ -202,7 +201,7 @@ public class MenuConfig {
         this.runningOtherBetsList = this.root.node("running-menu").node("options").node("other-bets-list").node("enabled").getBoolean(true);
         this.runningOtherBetsAmount = this.root.node("running-menu").node("options").node("other-bets-list").node("amount").getInt(5);
         final @NonNull ConfigurationNode runningNode = this.root.node("running-menu").node("crash-icon");
-        if (countdownNode.virtual()) {
+        if (runningNode.virtual()) {
             this.plugin.getLogger().warning("There are no crash icons loaded! You may want to review your configuration.");
         } else {
             for (final var iconEntry : runningNode.childrenMap().entrySet()) {
@@ -310,10 +309,8 @@ public class MenuConfig {
      * @return RunningMenuIconData.
      */
     public @NonNull RunningMenuIconData getRunningIconData(final double multiplier) {
-        final var entrySet = runningIcons.entrySet();
-        final var entryList = new ArrayList<>(entrySet);
-        entryList.sort((a, b) -> a.getKey() >= b.getKey() ? 1 : -1);
-        Collections.reverse(entryList);
+        final var entryList = new ArrayList<>(runningIcons.entrySet());
+        entryList.sort(Map.Entry.<Double, RunningMenuIconData>comparingByKey().reversed());
 
         for (final var entry : entryList) {
             double entryMultiplier = entry.getKey();

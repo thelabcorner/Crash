@@ -1,0 +1,122 @@
+# Crash menu configuration (MiniMessage). Converted from the upstream
+# HOCON-style menu.conf to valid block YAML (the upstream file could not
+# be parsed by the YAML loader at all).
+
+crash-inventory-title: "<red><bold>Crash</bold></red>"
+
+other-bets-list:
+  header: "<dark_gray><strikethrough>               </strikethrough></dark_gray> <aqua><bold>BETS</bold></aqua> <dark_gray><strikethrough>               </strikethrough></dark_gray>"
+  # Placeholders: {player} the name of the player, {bet} how much they bet
+  bet: "<gray>{player}</gray>: <gold>{bet}</gold>"
+
+pre-game-menu:
+  options:
+    other-bets-list:
+      enabled: true
+      amount: 5
+  countdown-icon:
+    "10":
+      material: BLUE_STAINED_GLASS_PANE
+      name: "<blue>Crash will start in 10 seconds...</blue>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "9":
+      material: LIGHT_BLUE_STAINED_GLASS_PANE
+      name: "<aqua>Crash will start in 9 seconds...</aqua>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "8":
+      material: GREEN_STAINED_GLASS_PANE
+      name: "<dark_green>Crash will start in 8 seconds...</dark_green>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "7":
+      material: LIME_STAINED_GLASS_PANE
+      name: "<green>Crash will start in 7 seconds...</green>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "6":
+      material: YELLOW_STAINED_GLASS_PANE
+      name: "<yellow>Crash will start in 6 seconds...</yellow>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "5":
+      material: YELLOW_STAINED_GLASS_PANE
+      name: "<yellow>Crash will start in 5 seconds...</yellow>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "4":
+      material: ORANGE_STAINED_GLASS_PANE
+      name: "<gold>Crash will start in 4 seconds...</gold>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "3":
+      material: RED_STAINED_GLASS_PANE
+      name: "<red>Crash will start in 3 seconds...</red>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "2":
+      material: RED_STAINED_GLASS_PANE
+      name: "<red>Crash will start in 2 seconds...</red>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+    "1":
+      material: RED_STAINED_GLASS_PANE
+      name: "<red>Crash will start in 1 second...</red>"
+      lore:
+        - '<gray>Use <aqua>/crash \<bet\></aqua> to place a bet!</gray>'
+
+running-menu:
+  options:
+    other-bets-list:
+      enabled: true
+      amount: 5
+  crash-icon:
+    "1.00":
+      material: BLUE_STAINED_GLASS_PANE
+      name: "<blue>{multiplier}x</blue>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "2.00":
+      material: CYAN_STAINED_GLASS_PANE
+      name: "<dark_aqua>{multiplier}x</dark_aqua>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "4.00":
+      material: LIGHT_BLUE_STAINED_GLASS_PANE
+      name: "<aqua>{multiplier}x</aqua>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "5.00":
+      material: LIME_STAINED_GLASS_PANE
+      name: "<green>{multiplier}x</green>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "6.00":
+      material: GREEN_STAINED_GLASS_PANE
+      name: "<dark_green>{multiplier}x</dark_green>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "7.00":
+      material: RED_STAINED_GLASS_PANE
+      name: "<red>{multiplier}x</red>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "10.00":
+      material: ORANGE_STAINED_GLASS_PANE
+      name: "<gold>{multiplier}x</gold>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []
+    "15.00":
+      material: YELLOW_STAINED_GLASS_PANE
+      name: "<yellow>{multiplier}x</yellow>"
+      lore-if-bet:
+        - "<gray>Click to cashout {multiplied-bet}</gray>!"
+      lore: []

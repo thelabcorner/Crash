@@ -1,7 +1,7 @@
 package sh.kaden.crash.exception;
 
 import org.bukkit.entity.Player;
-import org.checkerframework.checker.nullness.qual.NonNull;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Represents an exception thrown when the user doesn't have enough balance.

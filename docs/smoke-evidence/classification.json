@@ -1,0 +1,44 @@
+{
+  "method": "mineflayer protocol bot (MC 26.1 via ViaVersion/ViaBackwards) connected to Paper 26.3; physically placed the 12 item frames with the delivered wall maps (census-verified maps 0-11 in order), then stood before the wall as a framed viewer (empty hand) receiving streamed full-tile map packets; reconstructed 512x384 frames with the vanilla palette extracted from MapPalette.getColor; acts classified by ledger round-end windows (post 5s + betting 10s model); framed-viewer capture frames-c with the current shipped wall.svg template.",
+  "framesClassified": 151,
+  "totalFrames": 218,
+  "summary": {
+    "BETTING": {
+      "persistedFile": "ACT-BETTING.png",
+      "sha256": "73077a51eb5d2874dba4168eb9764959504b8f774ad93da8640f4efc13f77a97",
+      "sourceFrame": "frame-1798615382467.png",
+      "capturedAtEpochMs": 1798615382467,
+      "act": "BETTING",
+      "roundNonce": 72,
+      "candidates": 86,
+      "ledgerCrashCents": 101,
+      "ledgerCrashMultiplier": 1.01,
+      "ledgerCommitmentPrefix": "2f07e22cfc133573"
+    },
+    "FLYING": {
+      "persistedFile": "ACT-FLYING.png",
+      "sha256": "7d18ac87da39e1450adfc441e5ddba3dc84351cc5c4630fc0eb86183c4415b43",
+      "sourceFrame": "frame-1798615407627.png",
+      "capturedAtEpochMs": 1798615407627,
+      "act": "FLYING",
+      "roundNonce": 73,
+      "candidates": 25,
+      "ledgerCrashCents": 262,
+      "ledgerCrashMultiplier": 2.62,
+      "ledgerCommitmentPrefix": "2f7ed9ca0944b65b"
+    },
+    "CRASHED": {
+      "persistedFile": "ACT-CRASHED.png",
+      "sha256": "9c9262f3b7ebaff89d115591ba4499e7bc7c602ab4c405ee520d6c4bafe96a4c",
+      "sourceFrame": "frame-1798615431265.png",
+      "capturedAtEpochMs": 1798615431265,
+      "act": "CRASHED",
+      "roundNonce": 74,
+      "candidates": 40,
+      "ledgerCrashCents": 203,
+      "ledgerCrashMultiplier": 2.03,
+      "ledgerCommitmentPrefix": "005edd3e30413a3d",
+      "redCentre": 0.1373070987654321
+    }
+  }
+}

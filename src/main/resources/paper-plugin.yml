@@ -1,0 +1,37 @@
+name: Crash
+version: '${version}'
+main: sh.kaden.crash.CrashPlugin
+api-version: '26.3'
+prefix: Crash
+authors: [ bluely, thelabcorner ]
+description: Casino-inspired provably-fair crash gambling for Minecraft, with an optional ImageFrame wall display.
+website: https://github.com/thelabcorner/Crash
+folia-supported: false
+
+# Paper plugin classloaders are isolated: without join-classpath the
+# accepted-but-optional Vault/ImageFrame classes are NOT visible at
+# runtime (proven by the 26.3 smoke server). Both are soft dependencies:
+# without Vault, betting is disabled gracefully (economy gateway null
+# object); without ImageFrame, the wall is disabled. See EconomyBootstrap
+# / WallBootstrap reflection bridges for the classloading rationale.
+dependencies:
+  server:
+    Vault:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ImageFrame:
+      load: BEFORE
+      required: false
+      join-classpath: true
+
+permissions:
+  crash.play:
+    default: true
+    description: Allows playing crash (betting, cashing out, viewing fairness data).
+  crash.admin:
+    default: op
+    description: Allows crash administration (start, stop, pause, resume, wall setup).
+  crash.wall:
+    default: op
+    description: Allows configuring the ImageFrame crash wall.
