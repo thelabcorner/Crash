@@ -656,6 +656,55 @@ public final class StreamHandleImpl implements StreamHandle {
         }
     }
 
+    /** Live fake map ids for manager known-set seeding (empty when unresolved). */
+    java.util.Set<Integer> liveFakeMapIds() {
+        StreamedImageMap m = map;
+        return m == null ? java.util.Set.of() : m.getFakeMapIds();
+    }
+
+    private static volatile java.lang.reflect.Field KNOWN_MAP_IDS;
+    private static volatile java.lang.reflect.Field PENDING_KNOWN_MAP_IDS;
+    private static volatile boolean SEED_HOOK_FAILED;
+
+    /**
+     * Seeds the animation manager's per-player known/pending sets with the
+     * given live fake ids. Upstream only seeds these ~1s after join; until
+     * then it swaps frames without delivering their data first (tearing).
+     * Called from the join listener; reflection confined to this path.
+     */
+    @SuppressWarnings("unchecked")
+    static void seedManagerKnown(final Player player, final java.util.Collection<Integer> fakeIds) {
+        try {
+            Object manager = ImageFrame.animatedFakeMapManager;
+            if (manager == null || player == null) {
+                return;
+            }
+            if (KNOWN_MAP_IDS == null) {
+                synchronized (StreamHandleImpl.class) {
+                    if (KNOWN_MAP_IDS == null) {
+                        java.lang.reflect.Field k = manager.getClass().getDeclaredField("knownMapIds");
+                        k.setAccessible(true);
+                        KNOWN_MAP_IDS = k;
+                        java.lang.reflect.Field p = manager.getClass().getDeclaredField("pendingKnownMapIds");
+                        p.setAccessible(true);
+                        PENDING_KNOWN_MAP_IDS = p;
+                    }
+                }
+            }
+            java.util.Set<Integer> knownSet = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            knownSet.addAll(fakeIds);
+            ((java.util.Map<Object, Object>) KNOWN_MAP_IDS.get(manager))
+                    .put(player, knownSet);
+            ((java.util.Map<Object, Object>) PENDING_KNOWN_MAP_IDS.get(manager))
+                    .put(player, java.util.concurrent.ConcurrentHashMap.newKeySet());
+        } catch (Throwable t) {
+            if (!SEED_HOOK_FAILED) {
+                SEED_HOOK_FAILED = true;
+                org.bukkit.Bukkit.getLogger().warning("[FrameGUI] could not seed manager known-set on join: " + t.getMessage());
+            }
+        }
+    }
+
     private ItemFrame nearestItemFrame(final org.bukkit.World world, final Location spawn,
                                        final Set<UUID> claimed) {
         ItemFrame best = null;
@@ -853,6 +902,21 @@ public final class StreamHandleImpl implements StreamHandle {
         PointerTracker tracker = pointerTracker;
         if (tracker != null) {
             tracker.invalidate();
+        }
+    }
+
+    /** Pre-delivers the current frame's tiles to a just-joined player (immediate sends). */
+    void deliverCurrentFrame(final Player player) {
+        StreamedImageMap m = map;
+        if (m == null || player == null || !player.isOnline()) {
+            return;
+        }
+        SegmentFrameStore.Frame frame = m.latestFrame();
+        if (frame == null) {
+            return;
+        }
+        for (int i = 0; i < frame.fakeIds.length; i++) {
+            m.sendTileToPlayer(player, i, frame.seq);
         }
     }
 
