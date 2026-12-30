@@ -1,0 +1,1 @@
+[01:58:29] [Server thread/INFO]: [Crash] Crash enabled: provably-fair rounds, 2.0% house edge, wall inactive (ImageFrame not installed or not enabled).

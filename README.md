@@ -357,7 +357,8 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   and independently re-verified with Python (`tools/verify_round.py`,
   `ALL_OK`); `/crash verify`, `history`, `fair`, `wall status` exercised.
 - **Without ImageFrame (26.3):** plugin enables cleanly, wall reports
-  unavailable, rounds settle and ledger verifies.
+  unavailable, rounds settle and ledger verifies
+  (`docs/smoke-evidence/smoke-absent-imageframe-log.txt`).
 - **Without Vault (26.3, ImageFrame present):** plugin enables with a clear
   `Economy unavailable: Vault is not installed…` warning; economy paths
   fail gracefully — a connected bot's bet attempt returns `Betting is
