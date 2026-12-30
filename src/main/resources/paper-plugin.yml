@@ -9,18 +9,20 @@ website: https://github.com/thelabcorner/Crash
 folia-supported: false
 
 # Paper plugin classloaders are isolated: without join-classpath the
-# accepted-but-optional Vault/ImageFrame classes are NOT visible at
-# runtime (proven by the 26.3 smoke server). Both are soft dependencies:
-# without Vault, betting is disabled gracefully (economy gateway null
-# object); without ImageFrame, the wall is disabled. See EconomyBootstrap
-# / WallBootstrap reflection bridges for the classloading rationale.
+# accepted-but-optional dependency classes are NOT visible at runtime
+# (proven by the 26.3 smoke server). Both entries are soft dependencies
+# of Crash: without Vault, betting is disabled gracefully (economy
+# gateway null object); without the ImageFrameSvgStream library (which
+# itself hard-depends on ImageFrame), the wall is disabled. See
+# EconomyBootstrap / WallBootstrap reflection bridges for the
+# classloading rationale.
 dependencies:
   server:
     Vault:
       load: BEFORE
       required: false
       join-classpath: true
-    ImageFrame:
+    ImageFrameSvgStream:
       load: BEFORE
       required: false
       join-classpath: true

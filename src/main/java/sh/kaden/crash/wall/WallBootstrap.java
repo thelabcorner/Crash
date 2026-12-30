@@ -8,34 +8,19 @@ import sh.kaden.crash.game.crash.CrashManager;
 import java.lang.reflect.InvocationTargetException;
 
 /**
- * Entry points called from {@code CrashPlugin}.
+ * Crash-side bridge to the imageframe-svg-stream library plugin.
  *
- * <p><b>Reflection-only bridge:</b> this class must never contain direct
- * references to ImageFrame-touching classes. JVM verification eagerly
- * loads classes referenced from method bodies, so even a branch-guarded
- * {@code new LiveWallImageMapLoader()} fails with
- * {@code NoClassDefFoundError} at plugin-init time on servers without
- * ImageFrame (proven by the 26.3 smoke server). All ImageFrame access is
- * therefore via reflective calls into {@link WallRegistrar} /
- * {@link WallRuntime}, which are loaded only after ImageFrame's presence
- * (and {@code join-classpath} visibility) has been confirmed.</p>
+ * <p>This class contains no library/ImageFrame type references: the
+ * adapter ({@link LibraryWallDisplay}) is instantiated reflectively only
+ * after confirming the library plugin is present and enabled. When it is
+ * absent (with or without ImageFrame), the wall degrades to
+ * {@link UnavailableWallDisplay} and gameplay is unaffected. (Direct
+ * references would fail JVM verification on servers without the library —
+ * the same lesson as the former WallRegistrar bridge.)</p>
  */
 public final class WallBootstrap {
 
     private WallBootstrap() {
-    }
-
-    /** onLoad hook: registration here can precede ImageFrame's map loading. */
-    public static void registerImageFrameLoaderIfPresent(final JavaPlugin plugin) {
-        try {
-            if (plugin.getServer().getPluginManager().getPlugin("ImageFrame") == null) {
-                return;
-            }
-            invokeBridge("sh.kaden.crash.wall.WallRegistrar", "ensureRegistered",
-                    new Class<?>[]{JavaPlugin.class}, new Object[]{plugin});
-        } catch (Throwable t) {
-            plugin.getLogger().warning("Crash live-wall loader registration skipped: " + rootMessage(t));
-        }
     }
 
     public static void initWallIfPresent(final JavaPlugin plugin, final CrashManager manager, final Config config) {
@@ -44,42 +29,24 @@ public final class WallBootstrap {
                 manager.setWallDisplay(new UnavailableWallDisplay("disabled in config.yml (wall.enabled=false)"));
                 return;
             }
-            Plugin imageFrame = plugin.getServer().getPluginManager().getPlugin("ImageFrame");
-            if (imageFrame == null || !imageFrame.isEnabled()) {
-                manager.setWallDisplay(new UnavailableWallDisplay("ImageFrame not installed or not enabled"));
+            Plugin library = plugin.getServer().getPluginManager().getPlugin("ImageFrameSvgStream");
+            if (library == null || !library.isEnabled()) {
+                manager.setWallDisplay(new UnavailableWallDisplay(
+                        "ImageFrameSvgStream library not installed or not enabled (wall requires ImageFrame via the library)"));
                 return;
             }
-            Object registered = invokeBridge("sh.kaden.crash.wall.WallRegistrar", "ensureRegistered",
-                    new Class<?>[]{JavaPlugin.class}, new Object[]{plugin});
-            if (!Boolean.TRUE.equals(registered)) {
-                manager.setWallDisplay(new UnavailableWallDisplay("ImageFrame live-wall loader registration failed (see console)"));
-                return;
-            }
-            Object display = invokeBridge("sh.kaden.crash.wall.WallRuntime", "createDisplay",
-                    new Class<?>[]{JavaPlugin.class, Config.class}, new Object[]{plugin, config});
+            Class<?> adapter = Class.forName("sh.kaden.crash.wall.LibraryWallDisplay",
+                    true, plugin.getClass().getClassLoader());
+            Object display = adapter.getConstructor(JavaPlugin.class, CrashManager.class, Config.class)
+                    .newInstance(plugin, manager, config);
             manager.setWallDisplay((WallDisplay) display);
-        } catch (Throwable t) {
-            plugin.getLogger().warning("Failed to start ImageFrame wall: " + rootMessage(t));
-            manager.setWallDisplay(new UnavailableWallDisplay("ImageFrame wall failed to start: " + rootMessage(t)));
-        }
-    }
-
-    private static Object invokeBridge(final String className, final String method,
-                                       final Class<?>[] paramTypes, final Object[] args) throws Exception {
-        Class<?> bridge = Class.forName(className, true, WallBootstrap.class.getClassLoader());
-        try {
-            return bridge.getMethod(method, paramTypes).invoke(null, args);
         } catch (InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof Exception ex) throw ex;
-            if (cause instanceof Error err) throw err;
-            throw e;
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            plugin.getLogger().warning("Failed to start library wall display: " + cause);
+            manager.setWallDisplay(new UnavailableWallDisplay("wall failed to start: " + cause.getMessage()));
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Failed to start library wall display: " + t);
+            manager.setWallDisplay(new UnavailableWallDisplay("wall failed to start: " + t.getMessage()));
         }
-    }
-
-    private static String rootMessage(final Throwable t) {
-        Throwable c = t;
-        while (c.getCause() != null) c = c.getCause();
-        return String.valueOf(c.getMessage());
     }
 }

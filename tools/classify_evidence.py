@@ -8,9 +8,10 @@ bot first physically placed the 12 item frames and filled maps on the
 backdrop wall (verified census: maps 0-11 in correct positions), then
 stood before the wall as a framed viewer (empty hand) receiving the
 streamed tiles via ImageFrame's animated fake-map service (fake ids
-swapped at tick rate, 5,362 swaps observed); captured in the frames-d
-run with the current shipped wall.svg template (267 frames saved, 199
-classified into act windows derived from ledger round-end times).
+swapped at tick rate, 5,202 swaps observed); captured in the frames-f
+run against the extracted imageframe-svg-stream library with the current
+shipped wall.svg template (274 frames saved, 213 classified into act
+windows derived from ledger round-end times; all three acts round 220).
 SOURCE below records
 that capture run's chosen source frames; this script binds them to the
 persisted files by SHA-256 and cross-references the ledger sample
@@ -26,16 +27,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / "docs" / "smoke-evidence"
 
-# Recorded from the animated framed-viewer capture run (frames-d,
-# current template) classification output.
+# Recorded from the animated framed-viewer capture run (frames-f,
+# extracted imageframe-svg-stream library) classification output.
 SOURCE = {
-    "BETTING": {"file": "ACT-BETTING.png", "sourceFrame": "frame-1798616994556.png",
-                "ts": 1798616994556, "nonce": 87, "candidates": 68},
-    "FLYING": {"file": "ACT-FLYING.png", "sourceFrame": "frame-1798616979556.png",
-               "ts": 1798616979556, "nonce": 86, "candidates": 93},
-    "CRASHED": {"file": "ACT-CRASHED.png", "sourceFrame": "frame-1798617075119.png",
-                "ts": 1798617075119, "nonce": 90, "candidates": 38,
-                "redCentre": 0.14035493827160495},
+    "BETTING": {"file": "ACT-BETTING.png", "sourceFrame": "frame-1798654734594.png",
+                "ts": 1798654734594, "nonce": 220, "candidates": 77},
+    "FLYING": {"file": "ACT-FLYING.png", "sourceFrame": "frame-1798654745595.png",
+               "ts": 1798654745595, "nonce": 220, "candidates": 96},
+    "CRASHED": {"file": "ACT-CRASHED.png", "sourceFrame": "frame-1798654754645.png",
+                "ts": 1798654754645, "nonce": 220, "candidates": 40,
+                "redCentre": 0.14089506172839505},
 }
 
 ledger = {}
@@ -70,13 +71,15 @@ out = {
                "Paper 26.3; physically placed the 12 item frames with the delivered wall maps "
                "(census-verified maps 0-11 in order), then stood before the wall as a framed "
                "viewer (empty hand) receiving ImageFrame animated-service fake-map swaps "
-               "(5,362 swaps observed; each fake map delivered once per player, unchanged "
+               "(5,202 swaps observed; each fake map delivered once per player, unchanged "
                "tiles reuse fake ids); reconstructed 512x384 frames from the displayed "
                "fake maps with the vanilla palette extracted from MapPalette.getColor; "
                "acts classified by ledger round-end windows (post 5s + betting 10s model); "
-               "animated framed-viewer capture frames-d with the current shipped template."),
-    "framesClassified": 199,
-    "totalFrames": 267,
+               "animated framed-viewer capture frames-f through the extracted "
+               "imageframe-svg-stream library with the current shipped template "
+               "(all three acts from round 220: betting, flying, crashed)."),
+    "framesClassified": 213,
+    "totalFrames": 274,
     "summary": summary,
 }
 (EVIDENCE / "classification.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")

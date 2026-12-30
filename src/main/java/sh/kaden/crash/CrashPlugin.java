@@ -24,14 +24,6 @@ public final class CrashPlugin extends JavaPlugin {
     private CrashManager crashManager;
 
     @Override
-    public void onLoad() {
-        // Register the ImageFrame live-wall loader as early as possible:
-        // ImageFrame loads persisted maps on enable, which may run before
-        // this plugin's onEnable. Registration is a no-op without ImageFrame.
-        WallBootstrap.registerImageFrameLoaderIfPresent(this);
-    }
-
-    @Override
     public void onEnable() {
         try {
             Config config = new Config(this);

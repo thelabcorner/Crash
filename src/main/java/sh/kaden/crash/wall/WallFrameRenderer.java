@@ -1,10 +1,7 @@
 package sh.kaden.crash.wall;
 
-import org.apache.batik.transcoder.TranscoderInput;
-import org.apache.batik.transcoder.TranscoderOutput;
-import org.apache.batik.transcoder.image.PNGTranscoder;
+import com.thelabcorner.svgstream.svg.SvgScene;
 
-import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -13,16 +10,15 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Renders one wall frame from a {@link WallSnapshot}. Pure AWT/Batik — no
- * Bukkit types — so it is unit-testable headlessly and measurable.
+ * Renders one wall frame from a {@link WallSnapshot}. Crash-side
+ * presentation only: SVG rasterization is delegated to the
+ * imageframe-svg-stream library's SvgScene; no Bukkit types here, so it
+ * is unit-testable headlessly and measurable.
  *
  * <p>Two modes:</p>
  * <ul>
@@ -51,8 +47,8 @@ public final class WallFrameRenderer {
     private final int widthPx;
     private final int heightPx;
     private volatile String template;
+    private SvgScene backdropScene;
     private BufferedImage background;
-    private int backgroundKey;
     private final BufferedImage reuseBuffer;
 
     public WallFrameRenderer(final String svgTemplate, final int widthPx, final int heightPx, final Mode mode) {
@@ -69,6 +65,21 @@ public final class WallFrameRenderer {
 
     public void setTemplate(final String newTemplate) {
         this.template = newTemplate;
+        synchronized (this) {
+            if (backdropScene != null) {
+                backdropScene.close();
+                backdropScene = null;
+            }
+            background = null;
+        }
+    }
+
+    public synchronized void close() {
+        if (backdropScene != null) {
+            backdropScene.close();
+            backdropScene = null;
+            background = null;
+        }
     }
 
     public static String loadDefaultTemplate() {
@@ -85,15 +96,7 @@ public final class WallFrameRenderer {
     public synchronized BufferedImage render(final WallSnapshot snapshot, final long nowMs) {
         if (mode == Mode.SVG_FULL) {
             String svg = buildFullSvg(snapshot, nowMs);
-            BufferedImage image = rasterizeSvg(svg, widthPx, heightPx);
-            if (image.getType() != BufferedImage.TYPE_INT_ARGB) {
-                BufferedImage converted = new BufferedImage(widthPx, heightPx, BufferedImage.TYPE_INT_ARGB);
-                Graphics2D g = converted.createGraphics();
-                g.drawImage(image, 0, 0, null);
-                g.dispose();
-                return converted;
-            }
-            return image;
+            return SvgScene.renderStaticDocument(svg, widthPx, heightPx);
         }
         ensureBackground();
         Graphics2D g = reuseBuffer.createGraphics();
@@ -117,53 +120,15 @@ public final class WallFrameRenderer {
     // ---------------------------------------------------------------- background
 
     private void ensureBackground() {
-        int key = ObjectsHash.of(template) * 31 + widthPx * 131 + heightPx;
-        if (background == null || backgroundKey != key) {
-            background = rasterizeSvg(template, widthPx, heightPx);
-            backgroundKey = key;
-        }
-    }
-
-    static final class ObjectsHash {
-        static int of(final String s) {
-            return s == null ? 0 : s.hashCode();
-        }
-    }
-
-    public static BufferedImage rasterizeSvg(final String svg, final int width, final int height) {
-        validateSvg(svg);
-        try {
-            PNGTranscoder transcoder = new PNGTranscoder();
-            transcoder.setTranscodingHints(java.util.Map.of(
-                    PNGTranscoder.KEY_WIDTH, (float) width,
-                    PNGTranscoder.KEY_HEIGHT, (float) height));
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            transcoder.transcode(new TranscoderInput(new StringReader(svg)), new TranscoderOutput(out));
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(out.toByteArray()));
-            if (image == null) {
-                throw new IllegalStateException("Batik produced no image");
+        if (background == null) {
+            try {
+                if (backdropScene == null) {
+                    backdropScene = SvgScene.parse(template);
+                }
+                background = backdropScene.renderStatic(widthPx, heightPx);
+            } catch (Exception e) {
+                throw new IllegalStateException("failed to rasterize wall SVG backdrop: " + e.getMessage(), e);
             }
-            return image;
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("failed to rasterize wall SVG: " + e.getMessage(), e);
-        }
-    }
-
-    static void validateSvg(final String svg) {
-        if (svg == null || svg.isBlank()) {
-            throw new IllegalArgumentException("empty SVG template");
-        }
-        String lower = svg.toLowerCase(Locale.ROOT);
-        // The xmlns declaration legitimately contains http://www.w3.org/2000/svg
-        // (no href). Reject DTDs/entities (XXE) and any href pointing outside
-        // the document.
-        if (lower.contains("<!doctype") || lower.contains("<!entity")
-                || lower.contains("href=\"http") || lower.contains("href='http")
-                || lower.contains("href=\"file") || lower.contains("href='file")
-                || lower.contains("href=\"//")) {
-            throw new IllegalArgumentException("SVG template must not contain DOCTYPE/ENTITY declarations or external hrefs");
         }
     }
 
@@ -645,6 +610,13 @@ public final class WallFrameRenderer {
         while (px > 9 && fm.stringWidth(text) > maxWidth) {
             px -= 2;
             font = font.deriveFont((float) px);
+            fm = g.getFontMetrics(font);
+        }
+        // Float-scale finish for very long strings (extreme multipliers):
+        // int steps can still leave the text wider than maxWidth.
+        int twNow = fm.stringWidth(text);
+        if (twNow > maxWidth && twNow > 0) {
+            font = font.deriveFont((float) px * (float) (maxWidth / twNow) * 0.98f);
             fm = g.getFontMetrics(font);
         }
         g.setFont(font);

@@ -8,10 +8,14 @@ A casino-style multiplayer **crash** game for Minecraft (Paper), rebuilt from
 2. **Modernized to Minecraft/Paper 26.3** on Java 25 — Paper plugin descriptor,
    Adventure UI, Paper schedulers/commands, no Kotlin/Guava/InventoryFramework.
 3. **Optional ImageFrame wall** — the round is presented on an in-world
-   map-tile wall: an SVG template rasterized to PNG frames and streamed live
-   through ImageFrame's dithering/packet pipeline, performing the classic
-   three-act crash presentation (betting → climb → crash) over a result that
-   was fixed before the first frame.
+   map-tile wall: an SVG template rasterized to frames and streamed live by
+   the companion [**ImageFrameSvgStream** add-on](imageframe-svg-stream/README.md)
+   (this repo's `imageframe-svg-stream` module, which hard-depends on
+   ImageFrame and owns the animated fake-map streaming engine), performing
+   the classic three-act crash presentation (betting → climb → crash)
+   over a result that was fixed before the first frame. Crash itself is a
+   thin adapter — it publishes snapshots and renders presentation frames;
+   the library does palette mapping, segment storage, and delivery.
 
 > **Performance is a hard constraint of this codebase** (see
 > [Performance](#performance-hard-constraint)): the main thread does O(1)
@@ -26,17 +30,21 @@ A casino-style multiplayer **crash** game for Minecraft (Paper), rebuilt from
 | Paper | **26.3** (built against `26.3.build.278-stable`; runs on later 26.x) |
 | Java | **25** (server and toolchain) |
 | Vault | Optional soft-depend — an economy provider must register a Vault `Economy` service (e.g. VaultUnlocked + EssentialsX) for betting; without it the plugin still enables and betting is disabled gracefully with an explanatory message |
-| ImageFrame | Optional — `com.loohp:ImageFrame:2026.1.7.0` for the wall display |
+| ImageFrame | Optional — `com.loohp:ImageFrame:2026.1.7.0` (required by the wall add-on below) |
+| ImageFrameSvgStream | Optional add-on — `imageframe-svg-stream-1.0.0-all.jar` built from this repo; **hard-depends on ImageFrame** (`required: true`, join-classpath) and provides the wall streaming engine |
 
 ## Build
 
 ```bash
-./gradlew build        # produces build/libs/Crash-3.0.0-all.jar
-./gradlew test         # unit + distribution + perf-budget tests
+./gradlew build        # produces build/libs/Crash-3.0.0-all.jar and
+                       # imageframe-svg-stream/build/libs/imageframe-svg-stream-1.0.0-all.jar
+./gradlew test         # unit + distribution + perf-budget tests (31 total)
 ```
 
-Drop the shadow jar into `plugins/`. ImageFrame is a **soft dependency and is
-never shaded** into the Crash jar.
+Drop both shadow jars into `plugins/` (plus ImageFrame itself for the
+wall). ImageFrame is **never shaded** into either jar; Crash soft-depends
+on the add-on and stays fully playable without it (see
+[ImageFrame wall](#imageframe-wall)).
 
 ---
 
@@ -207,9 +215,12 @@ Key settings: `auto-start`, `countdown-time` (10s), `post-game-time` (5s),
 
 ## ImageFrame wall
 
-The wall is an **optional** display: with ImageFrame absent, GUIs and gameplay
-are unaffected. When present, Crash registers a custom ImageFrame loader
-(`crash:live_wall`) whose map opts into ImageFrame's **native animated-map
+The wall is an **optional** display: with ImageFrame and/or the
+ImageFrameSvgStream add-on absent, GUIs and gameplay are unaffected (Crash
+enables with the wall inactive and one explanatory log line — no per-frame
+spam). When present, the add-on's streamed-map loader (`crash:live_wall`,
+identifier kept from the original in-plugin implementation so existing
+walls load unchanged) opts into ImageFrame's **native animated-map
 service** (`AnimatedFakeMapManager`): a single async producer generates
 frames ahead into a bounded per-act segment store (deduped per tile —
 unchanged tiles reuse the previous frame's fake map id), each distinct fake
@@ -220,6 +231,13 @@ packets instead of resending 16 KB tiles. Frames are generated live from
 game state instead of decoded from a GIF file; generation runs at
 `wall.fps` (default 12; betting act capped by `wall.betting-fps`, default 4)
 while playback repeats/clamps the latest frame if the producer falls behind.
+
+Placement safety (inherited from the library): `/crash wall setup` delivers
+maps and the add-on's `placeAt` helper spawns managed frames at rotation 0
+and fixed (players cannot rotate them; clicks are cancelled). Do **not**
+repeatedly interact with wall frames by hand — if a frame is ever replaced
+outside the managed placement, vanilla rotation will scramble tiles;
+re-run setup/`placeAt` to repair instead.
 
 ### Setup
 
@@ -267,15 +285,15 @@ elements live in `WallFrameRenderer`.
 
 | Mode (`wall.renderer-mode`) | How frames are made | Measured @512×384* |
 |---|---|---|
-| `SVG_BACKGROUND` (**default**) | Backdrop rasterized once with Batik; dynamic layer drawn with Java2D into a reused buffer | **~2.5 ms/frame** render; **~6 ms/frame** full append pipeline |
-| `SVG_FULL` | Dynamic SVG fragment substituted into the template; whole frame rasterized with Batik per frame | ~130–215 ms/frame (machine-dependent) |
+| `SVG_BACKGROUND` (**default**) | Backdrop rasterized once (add-on `SvgScene`, Batik); dynamic layer drawn with Java2D into a reused buffer | **~2.5 ms/frame** render; **~6 ms/frame** full append pipeline |
+| `SVG_FULL` | Dynamic SVG fragment substituted into the template; whole frame rasterized per frame (add-on `SvgScene`, Batik) | ~130–215 ms/frame (machine-dependent); feasible only at very low fps |
 
 \* Development-machine measurements, enforced as budgets in
 `WallFrameRendererTest` (render BACKGROUND < 120 ms, FULL < 250 ms; append
 pipeline < 40 ms/frame at 512×384 and 768×576). Palette conversion uses the
-bundled exact-RGB-cached `PaletteMapper` (bit-identical to Bukkit's redmean
-nearest-color, 100% index agreement in tests) with per-tile source-pixel
-dedup *before* conversion — unchanged tiles are never converted. Templates
+add-on library's exact-RGB-cached `PaletteMapper` (bit-identical to Bukkit's
+redmean nearest-color, 100% index agreement in tests) with per-tile
+source-pixel dedup *before* conversion — unchanged tiles are never converted. Templates
 containing `DOCTYPE`/`ENTITY` declarations or external `href`s are rejected
 (XXE hardening).
 
@@ -294,8 +312,8 @@ Design rules, worked examples:
   multiplier cents, revealed crash, nonce, O(1) bets-version counter)
   changes; other-bets lore is additionally throttled to 1 rebuild/second.
   No InventoryFramework, no per-tick inventory recreation.
-- **Wall playback is ImageFrame's animated fake-map service**: swaps at
-  server-tick rate cost ~100-byte packets; full 16 KB tile data is sent once
+- **Wall playback (add-on library → ImageFrame animated fake-map
+  service)**: swaps at server-tick rate cost ~100-byte packets; full 16 KB tile data is sent once
   per fake map per player (per-player sent tracking, cleaned up on
   disconnect), and unchanged tiles reuse fake ids across frames. The
   **producer** is a single async thread with latest-frame-wins snapshot
@@ -330,34 +348,44 @@ sh.kaden.crash
 ├── menu/                  MenuManager (diffed inventories) · CrashMenuHolder
 ├── utils/                 ItemBuilder (Adventure) · NameCache
 └── wall/                  WallBootstrap (reflection bridge) · WallDisplay/WallSnapshot
-                           WallFrameRenderer (SVG/Java2D, pure) · SegmentFrameStore
-                           (dedup/ring) · PaletteMapper (exact-RGB cache) ·
-                           ImageFrameWallDisplay (producer) · LiveWallImageMap(+Loader) *
+                           LibraryWallDisplay (thin adapter over the add-on API) ·
+                           WallFrameRenderer (SVG/Java2D presentation, pure)
 ```
 
-\* `LiveWall*` and `ImageFrameWallDisplay` reference ImageFrame types and are
-loaded only when ImageFrame is present and joined on the classpath
-(`join-classpath: true` in `paper-plugin.yml`). Always-loaded code reaches
-them through a reflection-only bridge (`WallBootstrap`) — direct references
-fail class *verification* on servers without ImageFrame, even behind
-presence checks (found by runtime smoke testing).
+The streaming engine itself — streamed ImageMap + loader, `PaletteMapper`,
+segment store, pacing, stats, SVG/SMIL rendering — lives in the separate
+**`imageframe-svg-stream/`** module (plugin `ImageFrameSvgStream`), which
+hard-depends on ImageFrame (`required: true`, `join-classpath: true`) and
+fails to load cleanly when ImageFrame is absent. Crash reaches it only
+through the reflection-only `WallBootstrap` bridge: Paper's isolated
+classloaders + JVM verification eagerly load referenced classes, so direct
+references fail *verification* on servers without the add-on even behind
+presence checks (found by runtime smoke testing). No ImageFrame or Batik
+types are referenced from Crash sources; the Vault/economy reflection
+bridge is unchanged.
 
-Tests (`src/test`, 22 tests): fairness vectors vs an independent Python implementation,
-1M-round distribution/RTP assertions, ledger persistence/restart semantics,
-headless wall rendering per act in both modes, and the performance budgets
-above. Sample wall frames render to `build/wall-samples/` during tests.
+Tests (31 total: 18 Crash + 13 add-on library): fairness vectors vs an
+independent Python implementation, 1M-round distribution/RTP assertions,
+ledger persistence/restart semantics, headless wall rendering per act in
+both modes, add-on SMIL-at-multiple-timestamps/palette/store/pacing/
+lifecycle coverage, and the performance budgets above. Sample wall frames
+render to `build/wall-samples/` during tests.
 
 ## Runtime verification performed
 
 Exercised on a real Paper 26.3 (build 278) server, Java 25:
 
-- **With ImageFrame + Vault (26.3):** loader registered at `onLoad`; wall
-  created (`#0`, 4×3); persisted and re-attached after restart (`Loaded 1
-  ImageMaps` → `Crash wall attached`); 38 rounds settled across restarts
-  and independently re-verified with Python (`tools/verify_round.py`,
-  `ALL_OK`); `/crash verify`, `history`, `fair`, `wall status` exercised.
-- **Without ImageFrame (26.3):** plugin enables cleanly, wall reports
-  unavailable, rounds settle and ledger verifies
+- **With ImageFrame + ImageFrameSvgStream + Vault (26.3):** add-on loader
+  registered at `onLoad`; wall created (`#0`, 4×3); persisted and re-attached
+  after restart (`Loaded 1 ImageMaps`); 220+ rounds settled across restarts
+  and ledger samples independently re-verified with Python
+  (`tools/verify_round.py`, `ALL_OK`); `/crash verify`, `history`, `fair`,
+  `wall status` exercised.
+- **Without ImageFrame (26.3, extracted architecture):** Paper refuses to
+  load `ImageFrameSvgStream` (`UnknownDependencyException: [ImageFrame]` —
+  the hard dependency working as designed); Crash still enables, starts
+  rounds, and reports the wall inactive (`ImageFrameSvgStream library not
+  installed or not enabled`) with no repeated logging
   (`docs/smoke-evidence/smoke-absent-imageframe-log.txt`).
 - **Without Vault (26.3, ImageFrame present):** plugin enables with a clear
   `Economy unavailable: Vault is not installed…` warning; economy paths
@@ -366,10 +394,9 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   to enable betting).`; wall creation, rounds, and `/crash verify` all work
   (ledger cross-check `ALL_OK`).
 - **Forward compatibility (26.4.1, latest available build 94-beta):**
-  plugin enables, `crash:live_wall` loader registers, `/crash wall setup`
-  creates/configures the wall (`#0`, 4×3), rounds settle and verify
-  in-game and by Python cross-check (see
-  `docs/smoke-evidence/smoke-26.4.1-log.txt`).
+  both plugins enable on a fresh 26.4.1 boot — the add-on loader registers,
+  Crash adopts the existing wall (`#0`, `Loaded 1 ImageMaps`) and starts
+  rounds (see `docs/smoke-evidence/smoke-26.4.1-log.txt`).
 - **Wall frames, every act (client-connected capture):** wall frames for
   every act (both renderer modes) were rendered headlessly and visually
   inspected (`build/wall-samples/`). Additionally, a real protocol client
@@ -378,17 +405,21 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   the delivered wall maps on the backdrop wall (census-verified: maps
   0–11 in correct positions), then stood before the wall as a framed
   viewer (empty hand); ImageFrame animated-service fake-map swaps were
-  observed changing at playback rate (5,362 swaps, 5,374 distinct fake
-  maps delivered across tiles in 170 s) and the displayed tiles were
-  reconstructed into PNGs per act (199/267 frames classified) — see
+  observed changing at playback rate (5,202 swaps, 14,784 map packets,
+  5,214 distinct fake maps delivered across tiles in 170 s) and the
+  displayed tiles were reconstructed into PNGs per act (213/274 frames
+  classified) — see
   `docs/smoke-evidence/ACT-BETTING.png`, `ACT-FLYING.png`,
   `ACT-CRASHED.png` (+ `classification.json` with hashes and ledger
   cross-references, regenerated by `tools/classify_evidence.py` using
-  the current shipped `wall.svg` template). Earlier capture found and
-  confirmed the fix for a defect where Act III displayed the *next*
-  round's nonce in its `/crash verify` hint; latest capture shows the
-  crashed round's own nonce (`verify #90` @ 2.03x, matching the ledger
-  and its history pill). A GUI-client screenshot was not taken: although
+  the current shipped `wall.svg` template, streamed through the extracted
+  add-on library; all three persisted acts are round 220 (betting countdown
+  → 2.09x climb → `CRASHED @ 6.00x` @ seed `adc5ef9cb753db80c9…`), matching
+  the ledger commitment/seed exactly (`tools/verify_round.py` sample
+  217–223: `ALL_OK`). Earlier capture found and confirmed the fix for a
+  defect where Act III displayed the *next* round's nonce in its
+  `/crash verify` hint; the latest capture likewise shows the crashed
+  round's own nonce (`verify #220`). A GUI-client screenshot was not taken: although
   a Minecraft Launcher is installed on the smoke machine, the 26.4.1
   client jar/libraries/assets are not provisioned there (checked
   2026-12-30: 111/115 libraries missing, no downloaded client jar), so
@@ -402,7 +433,9 @@ Exercised on a real Paper 26.3 (build 278) server, Java 25:
   treat redistribution rights as unsettled upstream; this README does not
   grant rights the fork does not hold.
 - ImageFrame is GPL-3.0 and is used strictly as a separate, unmodified
-  plugin via `compileOnly` + soft dependency; no ImageFrame code is shaded
-  into or distributed with Crash. Batik and Configurate are shaded
-  (relocated) with their notices retained in upstream artifacts at build
+  plugin: Crash references it only indirectly (soft dependency, nothing
+  shaded), and the `imageframe-svg-stream` add-on hard-depends on it the
+  same way — no ImageFrame code is shaded into or distributed with either
+  jar. Batik is shaded (relocated) into the add-on jar only; Configurate
+  into Crash; upstream notices are retained in the artifacts at build
   resolution time.

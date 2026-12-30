@@ -48,6 +48,29 @@ class WallFrameRendererTest {
         );
     }
 
+    @Test
+    void extremeMultiplierTextFitsCanvas() {
+        // Regression: at very large multipliers the counter text overflowed
+        // the canvas edges (seen in live capture at 11691x).
+        WallSnapshot extreme = new WallSnapshot(
+                "RUNNING", WallSnapshot.Act.FLYING, 99, COMMITMENT, null, 0,
+                987_654_321L, 0, 10, 9000,
+                new long[]{100, 100_000, 10_000_000, 987_654_321L},
+                HISTORY, 3, 0, 5000, 0, 1_700_000_000_000L);
+        WallFrameRenderer renderer = new WallFrameRenderer(
+                WallFrameRenderer.loadDefaultTemplate(), 512, 384, WallFrameRenderer.Mode.SVG_BACKGROUND);
+        BufferedImage img = renderer.render(extreme, 1_700_000_000_000L);
+        int violations = 0;
+        for (int y = (int) (384 * 0.20); y < (int) (384 * 0.36); y++) {
+            for (int x = 509; x < 512; x++) { // rightmost columns: yellow counter glyphs must not reach here
+                int rgb = img.getRGB(x, y);
+                int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+                if (r > 200 && g > 170 && b < 90) violations++;
+            }
+        }
+        assertEquals(0, violations, "extreme multiplier counter text must fit inside the canvas");
+    }
+
     private static int distinctSampledColours(final BufferedImage image) {
         Set<Integer> colours = new HashSet<>();
         for (int y = 0; y < image.getHeight(); y += 7) {
@@ -132,76 +155,9 @@ class WallFrameRendererTest {
     }
 
     @Test
-    void appendPipelinePerfBudget() {
-        // Production producer path per frame: Java2D render -> bulk pixel read ->
-        // per-tile source-pixel compare (unchanged tiles skip palette conversion
-        // entirely) -> PaletteMapper for changed tiles -> SegmentFrameStore
-        // append (palette-level dedup). Also checks PaletteMapper agreement with
-        // Bukkit's MapPalette.imageToBytes (via ImageFrame NEAREST_COLOR).
-        // Measured at the default wall size and one step up; budgets guard the
-        // generation fps defaults.
-        String template = WallFrameRenderer.loadDefaultTemplate();
-        for (int[] size : new int[][]{{512, 384}, {768, 576}}) {
-            int w = size[0], h = size[1];
-            int tilesX = w / 128, tiles = tilesX * (h / 128);
-            WallFrameRenderer renderer = new WallFrameRenderer(template, w, h, WallFrameRenderer.Mode.SVG_BACKGROUND);
-            PaletteMapper mapper = new PaletteMapper();
-            java.util.concurrent.atomic.AtomicInteger ids = new java.util.concurrent.atomic.AtomicInteger(1_000_000);
-            SegmentFrameStore store = new SegmentFrameStore(tiles, ids::getAndIncrement, 300);
-            int[][] prevTilePixels = new int[tiles][];
-            int[] tileScratch = new int[128 * 128];
-            byte[][] lastTileColors = null;
-
-            // Warm + palette agreement check on the first frame.
-            BufferedImage first = renderer.render(snapshot(WallSnapshot.Act.FLYING), 1_700_000_000_000L);
-            byte[] viaBukkit = com.loohp.imageframe.utils.MapUtils.toMapPaletteBytes(
-                    first, com.loohp.imageframe.objectholders.DitheringType.NEAREST_COLOR);
-            int[] px0 = mapper.scratch(w * h);
-            first.getRGB(0, 0, w, h, px0, 0, w);
-            byte[] viaMapper = mapper.mapRegion(px0, 0, w, w, h);
-            int agree = 0;
-            for (int i = 0; i < viaBukkit.length; i++) if (viaBukkit[i] == viaMapper[i]) agree++;
-            double agreement = agree / (double) viaBukkit.length;
-            System.out.printf("PERF palette agreement %dx%d: %.3f identical indices%n", w, h, agreement);
-            assertTrue(agreement > 0.98, "PaletteMapper agreement " + agreement + " below 0.98");
-
-            int frames = 20;
-            long t0 = System.nanoTime();
-            long changedTotal = 0;
-            for (int i = 0; i < frames; i++) {
-                BufferedImage frame = renderer.render(snapshot(WallSnapshot.Act.FLYING), 1_700_000_000_000L + i * 83L);
-                int[] px = mapper.scratch(w * h);
-                frame.getRGB(0, 0, w, h, px, 0, w);
-                byte[][] tileColors = new byte[tiles][];
-                for (int t = 0; t < tiles; t++) {
-                    int ox = (t % tilesX) * 128, oy = (t / tilesX) * 128;
-                    for (int y = 0; y < 128; y++) {
-                        System.arraycopy(px, (oy + y) * w + ox, tileScratch, y * 128, 128);
-                    }
-                    if (prevTilePixels[t] != null && java.util.Arrays.equals(prevTilePixels[t], tileScratch)) {
-                        tileColors[t] = lastTileColors[t];
-                    } else {
-                        tileColors[t] = mapper.mapRegion(tileScratch, 0, 128, 128, 128);
-                        if (prevTilePixels[t] == null) prevTilePixels[t] = new int[128 * 128];
-                        System.arraycopy(tileScratch, 0, prevTilePixels[t], 0, tileScratch.length);
-                    }
-                }
-                SegmentFrameStore.Frame f = store.append(tileColors);
-                lastTileColors = f.colors;
-                for (boolean c : f.changedTiles) if (c) changedTotal++;
-            }
-            long ms = (System.nanoTime() - t0) / 1_000_000;
-            double avg = ms / (double) frames;
-            System.out.printf("PERF append pipeline %dx%d: %.1f ms/frame (render+bulk+tile-compare+palette+store, n=%d, avg changed tiles %.1f)%n",
-                    w, h, avg, frames, changedTotal / (double) frames);
-            assertTrue(avg < 40, "append pipeline " + avg + "ms/frame at " + w + "x" + h + " exceeds 40ms budget");
-        }
-    }
-
-    @Test
-    void svgValidationRejectsDoctype() {
+    void svgValidationRejectsDoctype() throws Exception {
         try {
-            WallFrameRenderer.rasterizeSvg("<!DOCTYPE svg [<!ENTITY x \"y\">]><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>", 128, 128);
+            com.thelabcorner.svgstream.svg.SvgScene.parse("<!DOCTYPE svg [<!ENTITY x \"y\">]><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"></svg>");
             throw new AssertionError("DOCTYPE SVG should have been rejected");
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("DOCTYPE"), expected.getMessage());
