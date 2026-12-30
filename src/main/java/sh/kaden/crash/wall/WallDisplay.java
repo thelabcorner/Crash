@@ -45,4 +45,9 @@ public interface WallDisplay {
     default boolean isCrosshair(Player player) {
         return false;
     }
+
+    /** One-line interactive-UI counters for status output, or empty when unavailable/disabled. */
+    default String uiStatus() {
+        return "";
+    }
 }

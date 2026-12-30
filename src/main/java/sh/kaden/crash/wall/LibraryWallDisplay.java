@@ -4,6 +4,7 @@ import com.thelabcorner.svgstream.api.StreamConfig;
 import com.thelabcorner.svgstream.api.StreamHandle;
 import com.thelabcorner.svgstream.api.StreamStats;
 import com.thelabcorner.svgstream.api.SvgStreamApi;
+import com.thelabcorner.svgstream.api.UiStats;
 import com.thelabcorner.svgstream.api.UiButton;
 import com.thelabcorner.svgstream.api.UiEventType;
 import com.thelabcorner.svgstream.api.UiPointerEvent;
@@ -197,15 +198,29 @@ public final class LibraryWallDisplay implements WallDisplay {
     public String status() {
         StreamStats st = handle.stats();
         if (st.wallReady()) {
-            return String.format(Locale.ROOT,
+            String base = String.format(Locale.ROOT,
                     "active (ImageFrame #%d, %dx%d, gen %d fps, delivered %.1f fps)",
                     st.imageIndex(), config.getWallWidth(), config.getWallHeight(),
                     st.requestedFps(), st.deliveredFps());
+            String ui = uiStatus();
+            return ui.isEmpty() ? base : base + " " + ui;
         }
         if (st.imageIndex() >= 0) {
             return "configured (ImageFrame #" + st.imageIndex() + "), waiting for ImageFrame to load it";
         }
         return "not configured; run /crash wall setup";
+    }
+
+    @Override
+    public String uiStatus() {
+        if (!config.isWallInteractive()) {
+            return "";
+        }
+        UiStats ui = handle.uiStats();
+        return String.format(Locale.ROOT,
+                "ui[aimed=%d sends=%d restores=%d clones=%d lastStamp=%.3fms transitions=%d clicks=%d]",
+                ui.aimedPlayers(), ui.forcedSends(), ui.restoredSends(), ui.stampClones(),
+                ui.lastStampMs(), ui.hoverTransitions(), ui.clicksDispatched());
     }
 
     @Override

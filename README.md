@@ -38,7 +38,7 @@ A casino-style multiplayer **crash** game for Minecraft (Paper), rebuilt from
 ```bash
 ./gradlew build        # produces build/libs/Crash-3.0.0-all.jar and
                        # imageframe-svg-stream/build/libs/imageframe-svg-stream-1.0.0-all.jar
-./gradlew test         # unit + distribution + perf-budget tests (31 total)
+./gradlew test         # unit + distribution + perf-budget tests (60 total: 20 Crash + 40 library)
 ```
 
 Drop both shadow jars into `plugins/` (plus ImageFrame itself for the
@@ -249,7 +249,10 @@ the normal `crash 10` / `crash cashout` commands — act-gating (bet only
 while betting, cashout only while flying) and all economy/fairness guards
 are the existing command paths. Sneaking passes through; other players'
 views are unaffected. See the add-on README's Interactive UI section for
-API/costs.
+API/costs. Measured (30 s windows, Paper 26.3): static aim 12 forced
+sends/161 stamps (0.009 ms), moving sweep 155 sends/335 stamps, TPS
+flat 20.0 — `docs/smoke-evidence/interactive-ui-perf.txt`,
+`UI-HOVER.png`/`UI-PRESSED.png`/`UI-OTHER-VIEWER.png`.
 
 ### Setup
 
@@ -378,7 +381,7 @@ presence checks (found by runtime smoke testing). No ImageFrame or Batik
 types are referenced from Crash sources; the Vault/economy reflection
 bridge is unchanged.
 
-Tests (59 total: 20 Crash + 39 add-on library): fairness vectors vs an
+Tests (60 total: 20 Crash + 40 add-on library): fairness vectors vs an
 independent Python implementation, 1M-round distribution/RTP assertions,
 ledger persistence/restart semantics, headless wall rendering per act in
 both modes (incl. action-button geometry/pixels), add-on SMIL-at-multiple-

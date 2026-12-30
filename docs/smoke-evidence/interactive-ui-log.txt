@@ -1,0 +1,44 @@
+Interactive UI smoke — log excerpt (Paper 26.3, Java 25)
+=========================================================
+Bot: UiBot (mineflayer 26.1 via ViaVersion/ViaBackwards), crosshair
+opt-in via /crash wall crosshair on, aim at action button
+(hit px~417, pyTop~342, tile 11), right-clicks via raw use_entity on
+the tile frame. Wall: crash:wall 4x3 at backing (100,101,98) SOUTH.
+
+--- Bot chat evidence (ui_smoke2 run, 2026-12-30T19:16Z) ---
+Wall crosshair on. Aim at the wall button and click to use it.
+You have no bet to cash out.            (FLYING act, before any bet)
+You have placed a bet for $10.00!       (BETTING act, bet10 button)
+You have already bet!                   (duplicate guard via command path)
+You have cashed out $10.60!             (FLYING act, cashout button)
+You have placed a bet for $10.00!
+You have already bet!
+You have cashed out $13.00!
+You have placed a bet for $10.00!
+You have already bet!
+You have cashed out $13.80!
+(No responses in CRASHED/PAUSED windows: buttons act-gated off.)
+
+--- Server console (latest.log, perf run 13:37-13:40 CST) ---
+UiBot issued server command: /crash wall status
+UiBot issued server command: /crash wall crosshair on
+UiBot issued server command: /crash wall status
+TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0
+
+--- UiStats snapshots (/crash wall status ui[...] tail) ---
+off scenario start/end: ui[aimed=0 sends=0 restores=0 clones=0 lastStamp=0.000ms transitions=0 clicks=0]
+static scenario end:    ui[aimed=1 sends=12 restores=0 clones=161 lastStamp=0.009ms transitions=8 clicks=0]
+moving scenario start:  ui[aimed=1 sends=13 restores=1 clones=176 lastStamp=0.008ms transitions=9 clicks=0]
+moving scenario end:    ui[aimed=1 sends=168 restores=75 clones=511 lastStamp=0.010ms transitions=69 clicks=0]
+(Full measured table: interactive-ui-perf.txt.)
+
+--- Screenshots (this directory) ---
+UI-HOVER.png         aiming player, FLYING: yellow hover outline +
+                     white crosshair on CASH OUT button.
+UI-PRESSED.png       aiming player, ~1.2 s after dispatched click
+                     (linger temporarily 5000 ms for capture; shipped
+                     180 ms): orange pressed outline.
+                     Pixel proof at (495,335): hover 229/229/51 vs
+                     pressed 216/127/51; crosshair (417,342) 255/255/255.
+UI-OTHER-VIEWER.png  non-opted-in viewer, same button clean (no stamp),
+                     wall uncorrupted.

@@ -286,6 +286,10 @@ public class CrashCommand implements BasicCommand {
                             "{width}", Integer.toString(config.getWallWidth()),
                             "{height}", Integer.toString(config.getWallHeight()),
                             "{fps}", Integer.toString(config.getWallFps()))));
+                    String uiStatus = crashManager.getWallDisplay().uiStatus();
+                    if (!uiStatus.isEmpty()) {
+                        sender.sendMessage(Component.text(uiStatus));
+                    }
                 } else {
                     sender.sendMessage(lang.c("wall-status-off", Map.of("{reason}", crashManager.getWallDisplay().status())));
                 }

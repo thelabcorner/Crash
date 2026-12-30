@@ -1,0 +1,55 @@
+Interactive UI — measured performance (Paper 26.3, build 278, Java 25)
+=======================================================================
+Wall 4x3 tiles (512x384), Crash + ImageFrameSvgStream + ImageFrame +
+Vault/stub economy, wall.interactive=true. One aimed bot (UiBot) plus a
+concurrent framed-viewer capture bot (WallBot, never opted in) counting
+shared-stream map packets. Each scenario: 30 s aim window; packet counts
+from a 40 s capture window including lead-in/out (comparable across
+scenarios). UiStats deltas from `/crash wall status` snapshots
+(start/end of each scenario, same server run). TPS from Paper console
+`/tps` sampled before each scenario (1m window).
+
+Scenario            UiStats delta (30 s)                          WallBot packets
+off (aim, no opt-in) sends=0 restores=0 clones=0 transitions=0    2873 pkts / 817 swaps (40 s)
+                     clicks=0 lastStamp=0.000ms aimed=0           TPS 20.0
+static aim           sends=+12 restores=0 clones=161 (~5.4/s)     2574 pkts / 839 swaps (40 s)
+                     transitions=+8 clicks=0 lastStamp=0.009ms    TPS 20.0
+moving sweep         sends=+155 restores=+74 clones=335 (~11/s)   2724 pkts / 876 swaps (40 s)
+                     transitions=+60 clicks=0 lastStamp=0.010ms   TPS 20.0
+
+Interpretation:
+- Not opted in: exactly zero pointer sends/clones/transitions (poll
+  prefilter + interaction gate). Shared-stream packet volume is
+  content-driven, same order in all scenarios.
+- Static aim: forced sends only on segment reflushes (12 in 30 s);
+  stamp renders track manager deliveries of the aim tile while flying.
+- Moving aim (200 ms look sweep across/around the button): 155 forced
+  tile sends + 74 restores in 30 s ≈ 7.7 tile packets/s for the aimed
+  viewer (~126 KB/s at 16 KB/tile) — well under the 20 Hz flush cap
+  (240 pkt/s theoretical worst incl. restores). Stamp render cost in
+  situ: lastStamp 0.009-0.010 ms.
+- TPS flat 20.0 (1m/5m/15m) in every sample; no main-thread work beyond
+  click hit-tests (pure primitive math) and opted-in-only poll stamps.
+
+Unit micro-benchmarks (queued build, this machine):
+- WallPlane.intersect: 200,000 iterations in 9 ms (~0.05 µs/op)
+  (WallPlaneTest.intersectPerfSanity; suite time 0.019 s).
+- Stamp clone+pattern (16 KB clone + crosshair/outline writes):
+  avg 3.4 µs/iter over 20,000 iterations
+  (PointerTrackerTest.stampCloneCostSanity).
+Live lastStampMs (above) is the authoritative in-situ stamp cost.
+
+Screenshot provenance (this directory):
+- UI-HOVER.png: aiming player (UiBot) view, FLYING act, yellow hover
+  outline + white crosshair stamped on CASH OUT button.
+  Source frame: frames-ui6/frame-1798659125622.png (merged UiBot capture).
+- UI-PRESSED.png: same run, ~1.2 s after a dispatched click; outline is
+  orange (pressed). Pressed linger was temporarily extended to 5000 ms
+  for this capture build only (shipped value 180 ms restored after);
+  outline pixel (495,335): hover 229/229/51 (yellow) vs pressed
+  216/127/51 (orange); crosshair center (417,342) 255/255/255 in both.
+  Source frame: frames-ui6/frame-1798659127635.png.
+- UI-OTHER-VIEWER.png: WallBot (never opted in) view of the same button,
+  clean (no stamp) — per-player divergence confirmed.
+  Source frame: frames-ui2/frame-1798657275115.png.
+See interactive-ui-log.txt for command/click excerpts.
