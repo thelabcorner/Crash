@@ -1,0 +1,70 @@
+Pre-extraction performance baseline vs post-extraction (af28f77)
+================================================================
+Traceable sources are cited per row (commit:path:lines). All measurements
+were taken on the development machine (Windows, Java 25). "Pre-extraction"
+means the in-Crash implementations that the imageframe-svg-stream library
+was extracted from; the presentation renderer code itself did not change
+semantics during extraction, so current budgets/tests still enforce the
+same numbers.
+
+COMMITTED BASELINES (in-Crash, before extraction)
+-------------------------------------------------
+A. Initial rewrite, direct-push era — ba454a0:README.md:261-270,299-300
+   (@512x384, generation capped at wall.fps default 4, drop-never-queue):
+   - Render SVG_BACKGROUND ......... 2.2 ms/frame
+   - Render SVG_FULL ............... 137 ms/frame
+   - Enforced budgets: BACKGROUND < 120 ms, FULL < 250 ms at 4 fps
+
+B. Optimized in-Crash animated implementation (immediately pre-extraction)
+   — 220362c:README.md:270-276,314-317 (unchanged at 2a0e9be):
+   - Render SVG_BACKGROUND ......... ~2.5 ms/frame
+   - Full append pipeline .......... ~6 ms/frame @512x384
+                                     ~10 ms/frame @768x576
+     (render + bulk read + tile compare + palette + segment append,
+      ~7% of one core at 12 fps generation)
+   - Render SVG_FULL ............... ~130-215 ms/frame (machine-dependent)
+   - Enforced budgets: append < 40 ms/frame at 512x384 and 768x576
+
+C. Live framed-viewer capture, pre-extraction (frames-d)
+   — 2a0e9be:docs/smoke-evidence/classification.json (method field):
+   - Fake-map swaps observed ....... 5,362 in a 170 s capture (~31.5/s
+     as observed by the bot's 200 ms metadata poll — a lower bound)
+   - Frames classified ............. 199 / 267
+   - Map packets/frame ............. NOT recorded in the committed
+     provenance for frames-d (method records swaps only). No packets
+     figure is claimed for the baseline.
+
+HISTORICAL, NOT COMMITTED (wording corrected accordingly)
+----------------------------------------------------------
+D. Direct-Bukkit palette conversion ~117.7 ms/frame @512x384: measured
+   during development on the pre-PaletteMapper path (MapPalette
+   nearest-color per pixel). Searched: `git log --all -S '117.7'` matches
+   only af28f77 (the library README that quoted it); no earlier commit or
+   smoke artifact contains it. Treat as a historical dev-machine data
+   point, superseded by the cached exact mapper (100% index agreement
+   with Bukkit redmean, enforced in PaletteMapperTest).
+
+POST-EXTRACTION (af28f77, for comparison)
+-----------------------------------------
+E. Live framed-viewer capture through the library (frames-f)
+   — docs/smoke-evidence/classification.json (current):
+   - Map packets ................... 14,784 in 170 s (~87/s, 1 viewer)
+   - Fake-map swaps observed ....... 5,202 (~30.6/s poll-observed)
+   - Distinct fake maps delivered .. 5,214 across 12 tiles
+   - Frames classified ............. 213 / 274 (all acts round 220)
+F. Pipeline costs after extraction are the same enforced budgets as B
+   (renderer unchanged; palette/store moved verbatim — git rename
+   detection in af28f77), plus library PipelinePerfTest cached-scene
+   append ~0.9-1.2 ms/frame. See imageframe-svg-stream/README.md
+   "Performance" for the ceiling analysis.
+
+TEST TOTALS (fresh queued clean build in this verification cycle)
+-----------------------------------------------------------------
+Command: buildq.exe gradlew clean test build (BUILD SUCCESSFUL)
+Crash (build/test-results/test/TEST-*.xml):
+  EconomyGatewayTest 1, DistributionAndPerfTest 2, FairCrashTest 7,
+  FairRoundServiceTest 4, WallFrameRendererTest 4  -> 18 tests
+imageframe-svg-stream (imageframe-svg-stream/build/test-results/test/):
+  StreamDisplayTest 2, FramePacerTest 3, PaletteMapperTest 1,
+  PipelinePerfTest 1, SegmentFrameStoreTest 3, SvgSceneTest 3 -> 13 tests
+Total: 31 tests, 0 failures, 0 errors, 0 skipped (both modules).

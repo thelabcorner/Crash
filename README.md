@@ -332,7 +332,9 @@ Design rules, worked examples:
 - Measured wall costs (512×384, dev machine): render ~2.5 ms
   (`SVG_BACKGROUND`), full append pipeline (render + bulk read + tile
   compare + palette + segment append) ~6 ms/frame at 12 fps generation
-  (~7% of one core; ~10 ms at 768×576) — see the table above.
+  (~7% of one core; ~10 ms at 768×576) — see the table above. Traceable
+  pre-extraction baselines with commit-level sources:
+  `docs/smoke-evidence/baseline-pre-extraction.txt`.
 
 ## Architecture
 

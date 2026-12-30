@@ -171,10 +171,18 @@ presentation layer). Development-machine measurements:
 
 | Stage | Cost |
 |---|---|
-| Pre-extraction baseline (direct Bukkit palette path, in-Crash) | ~117.7 ms/frame palette conversion @512×384 |
+| Pre-extraction baseline, direct Bukkit palette path (historical dev-machine measurement — see note below) | ~117.7 ms/frame palette conversion @512×384 |
 | Cached/static-scene append (unchanged tiles skipped) | ~0.9–1.2 ms/frame |
 | Dynamic full pipeline (render + slice + convert + append) | ~6 ms/frame @512×384, ~10 ms @768×576 |
 | Full-SVG-per-frame rasterization (`SVG_FULL` style) | ~130–215 ms/frame — avoid above ~5 fps |
+
+Note on the baseline row: the ~117.7 ms palette figure is a historical
+development-machine measurement from the pre-`PaletteMapper` path and was
+never committed as an artifact. Traceable committed baselines (initial
+2.2 ms / 137 ms @512×384 at `ba454a0`, the optimized in-Crash append
+pipeline at `220362c`/`2a0e9be`, and the frames-d live-capture swaps) are
+compiled with exact sources in
+`docs/smoke-evidence/baseline-pre-extraction.txt` (repo-root docs).
 
 Live-capture economics (Crash 4×3 wall, 12 fps generation, one framed
 viewer, 170 s): 14,784 map packets total, 5,202 fake-id swaps observed,
