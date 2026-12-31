@@ -657,6 +657,23 @@ public final class WallFrameRenderer {
 
     // ---------------------------------------------------------------- text helpers
 
+    private final java.util.HashMap<Integer, Font> fontCache = new java.util.HashMap<>();
+    private final java.util.HashMap<String, Integer> textWidthCache = new java.util.HashMap<>();
+
+    private Font boldFont(final int px) {
+        return fontCache.computeIfAbsent(px, p -> new Font("SansSerif", Font.BOLD, p));
+    }
+
+    private int textWidth(final Graphics2D g, final Font font, final String text) {
+        String key = font.getSize2D() + "|" + text;
+        Integer cached = textWidthCache.get(key);
+        if (cached != null) return cached;
+        int w = g.getFontMetrics(font).stringWidth(text);
+        if (textWidthCache.size() > 1024) textWidthCache.clear();
+        textWidthCache.put(key, w);
+        return w;
+    }
+
     private void centredText(final Graphics2D g, final String text, final double cx, final double baselineY,
                              final double targetPx, final Color color, final double maxWidth) {
         drawTextFit(g, text, cx, baselineY, Math.max(9, (int) targetPx), color, maxWidth, true);
@@ -664,41 +681,37 @@ public final class WallFrameRenderer {
 
     private void drawTextFit(final Graphics2D g, final String text, final double cx, final double baselineY,
                              final int fontPx, final Color color, final double maxWidth, final boolean centred) {
-        Font font = new Font("SansSerif", Font.BOLD, fontPx);
-        FontMetrics fm = g.getFontMetrics(font);
+        Font font = boldFont(fontPx);
         int px = fontPx;
-        while (px > 9 && fm.stringWidth(text) > maxWidth) {
+        while (px > 9 && textWidth(g, font, text) > maxWidth) {
             px -= 2;
             font = font.deriveFont((float) px);
-            fm = g.getFontMetrics(font);
         }
         // Float-scale finish for very long strings (extreme multipliers):
         // int steps can still leave the text wider than maxWidth.
-        int twNow = fm.stringWidth(text);
+        int twNow = textWidth(g, font, text);
         if (twNow > maxWidth && twNow > 0) {
             font = font.deriveFont((float) px * (float) (maxWidth / twNow) * 0.98f);
-            fm = g.getFontMetrics(font);
         }
         g.setFont(font);
         g.setColor(color);
-        int tw = fm.stringWidth(text);
+        int tw = textWidth(g, font, text);
         int x = centred ? (int) Math.round(cx - tw / 2.0) : (int) Math.round(cx);
         g.drawString(text, x, (int) Math.round(baselineY));
     }
 
     private void drawTextLeft(final Graphics2D g, final String text, final double x, final double baselineY, final int fontPx, final Color color) {
-        Font font = new Font("SansSerif", Font.BOLD, fontPx);
+        Font font = boldFont(fontPx);
         g.setFont(font);
         g.setColor(color);
         g.drawString(text, (int) x, (int) baselineY);
     }
 
     private void drawTextRight(final Graphics2D g, final String text, final double x, final double baselineY, final int fontPx, final Color color) {
-        Font font = new Font("SansSerif", Font.BOLD, fontPx);
-        FontMetrics fm = g.getFontMetrics(font);
+        Font font = boldFont(fontPx);
         g.setFont(font);
         g.setColor(color);
-        g.drawString(text, (int) Math.round(x - fm.stringWidth(text)), (int) baselineY);
+        g.drawString(text, (int) Math.round(x - textWidth(g, font, text)), (int) baselineY);
     }
 
     private static void fillRectAlpha(final Graphics2D g, final int x, final int y, final int w, final int h, final Color color, final double alpha) {

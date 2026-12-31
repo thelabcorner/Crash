@@ -53,3 +53,22 @@ Screenshot provenance (this directory):
   clean (no stamp) — per-player divergence confirmed.
   Source frame: frames-ui2/frame-1798657275115.png.
 See interactive-ui-log.txt for command/click excerpts.
+
+ADDENDUM — optimization pass (same machine, queued clean builds)
+================================================================
+Changes: direct typed-buffer append (no full-frame/tile scratch copies,
+early-exit compare), store identity fast-path + cached fake-id snapshot,
+palette run-memo + precomputed RGB channels, border-only stamp loops,
+pointer dirty gate. Packet-order fix (immediate delivery) and join
+pre-delivery/known-set seeding were deployed before this pass and kept.
+- Append pipeline (PipelinePerfTest via production appendTiles):
+  512x384 0.9 -> 0.8 ms/frame; 768x576 1.3 -> 0.4 ms/frame (static scene).
+- Palette saturation (200k colors): 144 -> 134 ms.
+- Packet-order check after optimization: 199 swaps, 0 violations
+  (data precedes swap every time, incl. join window).
+- Tests: 60 total (Crash 20 + library 40), all green, both repos.
+- Note: a backing-less crash_wall.properties written by the pre-migration
+  FrameGUI build shadowed display geometry after the plugin rename
+  (plane null -> no stamps for joiners who had not run wall setup).
+  loadStoredWall now migrates legacy ImageFrameSvgStream data-folder
+  properties whenever backing keys are missing (REPLACE_EXISTING copy).
